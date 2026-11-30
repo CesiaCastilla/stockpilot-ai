@@ -266,7 +266,7 @@ def test_delete_trim_with_units_is_rejected(api_client: TestClient, db_session: 
     trim = _create_trim(api_client, _create_model(api_client)["id"])
     db_session.add(
         Unit(
-            vin="8AFZZZ12345670001",
+            vin="8ZZZZZ12345670001",
             trim_id=trim["id"],
             color="White",
             status=UnitStatus.IN_YARD,

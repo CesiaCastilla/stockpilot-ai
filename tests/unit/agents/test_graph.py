@@ -24,9 +24,9 @@ from stockpilot.domain.transfers import InvalidTransferError, TransferRule, Viol
 from stockpilot.schemas.transfers import TransferProposal
 from tests.fakes import ScriptedChatModel, calls, says, scripted
 
-GOOD = "8AFZZZ12345670001"
-ALSO_GOOD = "8AFZZZ12345670002"
-INVENTED = "8AFZZZ12345679999"
+GOOD = "8ZZZZZ12345670001"
+ALSO_GOOD = "8ZZZZZ12345670002"
+INVENTED = "8ZZZZZ12345679999"
 LIMITS = AgentLimits(max_proposals=5, max_model_calls=6)
 
 

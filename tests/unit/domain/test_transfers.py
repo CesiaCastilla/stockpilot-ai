@@ -15,7 +15,7 @@ from stockpilot.domain.transfers import (
 )
 from stockpilot.domain.unit_status import UnitStatus
 
-VIN = "8AFZZZ12345670001"
+VIN = "8ZZZZZ12345670001"
 UNIT = TransferUnit(vin=VIN, status=UnitStatus.IN_YARD, dealer_id=1, has_pending_order=False)
 DESTINATION = TransferDestination(
     dealer_id=2, code="D002", yard_capacity=10, stock_units=0, pending_arrivals=0

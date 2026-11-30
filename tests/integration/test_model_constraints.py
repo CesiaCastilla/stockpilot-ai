@@ -24,7 +24,7 @@ from stockpilot.models import (
 
 pytestmark = pytest.mark.integration
 
-VALID_VIN = "8AFZZZ12345678901"
+VALID_VIN = "8ZZZZZ12345678901"
 RESERVED_AT = datetime(2026, 7, 1, tzinfo=UTC)
 DECIDED_AT = datetime(2026, 8, 1, tzinfo=UTC)
 
@@ -102,7 +102,7 @@ def test_vin_shorter_than_17_characters_is_rejected(db_session: Session, trim: T
 def test_vin_longer_than_17_characters_is_rejected(db_session: Session, trim: Trim) -> None:
     # Caught by the VARCHAR(17) column itself, before the CHECK constraint.
     with pytest.raises(DataError, match="value too long"):
-        _unit(db_session, trim, vin="8AFZZZ123456789012")
+        _unit(db_session, trim, vin="8ZZZZZ123456789012")
 
 
 def test_unknown_status_is_rejected_by_the_database(db_session: Session, trim: Trim) -> None:

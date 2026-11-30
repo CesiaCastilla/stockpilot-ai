@@ -15,7 +15,7 @@ from stockpilot.services.transfers import TransferService
 pytestmark = pytest.mark.integration
 
 URL = "/api/v1/transfer-orders"
-VIN = "8AFZZZ12345670001"
+VIN = "8ZZZZZ12345670001"
 RECEIVED_AT = datetime(2026, 6, 1, tzinfo=UTC)
 
 
@@ -133,7 +133,7 @@ def _orders(session: Session, trim: Trim, origin: Dealer, destination: Dealer) -
     for number, status in enumerate(TransferOrderStatus):
         closed = status is not TransferOrderStatus.PENDING
         order = TransferOrder(
-            unit=_unit(session, trim, origin, vin=f"8AFZZZ1234567000{number}"),
+            unit=_unit(session, trim, origin, vin=f"8ZZZZZ1234567000{number}"),
             origin_dealer=origin,
             destination_dealer=destination,
             status=status,
@@ -285,7 +285,7 @@ def test_unit_of_the_distribution_center_is_assigned(
 def test_order_for_the_last_place_can_be_approved(
     api_client: TestClient, db_session: Session, trim: Trim, unit: Unit, destination: Dealer
 ) -> None:
-    _unit(db_session, trim, destination, vin="8AFZZZ12345670002")
+    _unit(db_session, trim, destination, vin="8ZZZZZ12345670002")
     order = _propose(db_session, VIN, destination)  # its own place must not block it
 
     assert api_client.post(f"{URL}/{order.id}/approve").status_code == 200
@@ -316,7 +316,7 @@ def test_unit_is_not_shipped_to_a_yard_that_filled_up(
     destination: Dealer,
 ) -> None:
     for number in range(2):
-        _unit(db_session, trim, destination, vin=f"8AFZZZ1234567100{number}")
+        _unit(db_session, trim, destination, vin=f"8ZZZZZ1234567100{number}")
 
     response = api_client.post(f"{URL}/{order.id}/approve")
 

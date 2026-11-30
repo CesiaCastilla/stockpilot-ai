@@ -17,8 +17,8 @@ def test_check_digit_matches_the_standard_example() -> None:
     ("raw", "expected"),
     [
         pytest.param(NORTH_AMERICAN_VIN, NORTH_AMERICAN_VIN, id="north-american-valid-check-digit"),
-        pytest.param("8AFZZZ12345678901", "8AFZZZ12345678901", id="argentine-any-position-9"),
-        pytest.param("  8afzzz12345678901 ", "8AFZZZ12345678901", id="trimmed-and-uppercased"),
+        pytest.param("8ZZZZZ12345678901", "8ZZZZZ12345678901", id="elsewhere-any-position-9"),
+        pytest.param("  8zzzzz12345678901 ", "8ZZZZZ12345678901", id="trimmed-and-uppercased"),
     ],
 )
 def test_valid_vins_are_normalized(raw: str, expected: str) -> None:
@@ -28,12 +28,12 @@ def test_valid_vins_are_normalized(raw: str, expected: str) -> None:
 @pytest.mark.parametrize(
     ("raw", "reason"),
     [
-        pytest.param("8AFZZZ1234567890", "must have 17 characters, got 16", id="too-short"),
-        pytest.param("8AFZZZ123456789012", "must have 17 characters, got 18", id="too-long"),
+        pytest.param("8ZZZZZ1234567890", "must have 17 characters, got 16", id="too-short"),
+        pytest.param("8ZZZZZ123456789012", "must have 17 characters, got 18", id="too-long"),
         pytest.param("", "must have 17 characters, got 0", id="empty"),
-        pytest.param("8AFZZZ1234567890I", "invalid characters: I", id="letter-i"),
-        pytest.param("8AFZZZ12O45678Q01", "invalid characters: O, Q", id="letters-o-and-q"),
-        pytest.param("8AFZZZ-2345678901", "invalid characters: -", id="symbol"),
+        pytest.param("8ZZZZZ1234567890I", "invalid characters: I", id="letter-i"),
+        pytest.param("8ZZZZZ12O45678Q01", "invalid characters: O, Q", id="letters-o-and-q"),
+        pytest.param("8ZZZZZ-2345678901", "invalid characters: -", id="symbol"),
         pytest.param(
             "1M8GDM9A0KP042788", "check digit should be 'X', got '0'", id="wrong-check-digit"
         ),

@@ -86,7 +86,7 @@ def unit_with_status(db_session: Session, vin: str, status: str) -> None:
 @given(parsers.parse('{count:d} units in stock at "{code}"'))
 def units_in_stock(db_session: Session, trim: Trim, count: int, code: str) -> None:
     for number in range(count):
-        _add_unit(db_session, trim, f"8AFZZZ1234568{number:04d}", _dealer(db_session, code))
+        _add_unit(db_session, trim, f"8ZZZZZ1234568{number:04d}", _dealer(db_session, code))
 
 
 @given(parsers.parse('a {status} order to move "{vin}" to "{code}"'))

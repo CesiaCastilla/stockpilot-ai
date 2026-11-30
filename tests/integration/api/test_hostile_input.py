@@ -25,7 +25,7 @@ from stockpilot.models import AgentRun, Dealer, TransferOrder, Trim, Unit, Vehic
 pytestmark = pytest.mark.integration
 
 SPEC = create_app(Settings()).openapi()
-VIN = "8AFZZZ12345670001"
+VIN = "8ZZZZZ12345670001"
 
 # Two sizes: beyond INTEGER but still a BIGINT, and beyond both.
 HUGE_INTEGERS = [2**31, -(2**31) - 1, 10**30, -(10**30)]
@@ -33,7 +33,7 @@ NUL_TEXT = "a\x00b"
 
 # A valid value for every body field. Ids come from the data of each test.
 VALID: dict[str, Any] = {
-    "vin": "8AFZZZ12345670002",
+    "vin": "8ZZZZZ12345670002",
     "color": "White",
     "code": "D002",
     "name": "Other",

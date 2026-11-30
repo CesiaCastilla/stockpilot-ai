@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from stockpilot.schemas.transfers import TransferProposal
 
 VALID: dict[str, Any] = {
-    "vin": "8AFZZZ12345670001",
+    "vin": "8ZZZZZ12345670001",
     "destination_dealer_id": 2,
     "reason": "Shortage",
 }
@@ -14,10 +14,10 @@ VALID: dict[str, Any] = {
 
 def test_text_is_normalized() -> None:
     proposal = TransferProposal.model_validate(
-        {**VALID, "vin": " 8afzzz12345670001 ", "reason": " Shortage "}
+        {**VALID, "vin": " 8zzzzz12345670001 ", "reason": " Shortage "}
     )
 
-    assert (proposal.vin, proposal.reason) == ("8AFZZZ12345670001", "Shortage")
+    assert (proposal.vin, proposal.reason) == ("8ZZZZZ12345670001", "Shortage")
 
 
 def test_reason_can_have_500_characters() -> None:
@@ -30,7 +30,7 @@ def test_reason_can_have_500_characters() -> None:
         {"reason": "   "},
         {"reason": "x" * 501},
         {"reason": "bad\x00text"},
-        {"vin": "8AFZZZ\x0012345670001"},
+        {"vin": "8ZZZZZ\x0012345670001"},
         {"destination_dealer_id": "Córdoba"},
         {"destination_dealer_id": 0},
         {"destination_dealer_id": 2**31},

@@ -41,7 +41,7 @@ pytestmark = pytest.mark.integration
 
 NOW = datetime(2026, 11, 26, 12, 0, tzinfo=UTC)
 SETTINGS = Settings(_env_file=None)
-INVENTED = "8AFZZZ12345679999"
+INVENTED = "8ZZZZZ12345679999"
 
 
 class NoExternalApis:
@@ -86,7 +86,7 @@ class World:
 
     def unit(self, dealer: Dealer, age_days: int, status: UnitStatus = UnitStatus.IN_YARD) -> Unit:
         unit = Unit(
-            vin=f"8AFZZZ1234567{next(self.serial):04d}",
+            vin=f"8ZZZZZ1234567{next(self.serial):04d}",
             trim=self.trim,
             color="White",
             status=status,

@@ -44,7 +44,7 @@ class World:
         age: timedelta = timedelta(days=10),
     ) -> Unit:
         unit = Unit(
-            vin=f"8AFZZZ1234567{next(self.serial):04d}",
+            vin=f"8ZZZZZ1234567{next(self.serial):04d}",
             trim=trim,
             color="White",
             status=status,
