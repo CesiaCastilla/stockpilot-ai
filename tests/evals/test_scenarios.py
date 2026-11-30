@@ -2,8 +2,8 @@
 
 Not part of CI and never run by `uv run pytest`. Run them on purpose:
 
-    uv run pytest -m eval                      # every scenario
-    uv run pytest -m eval -k oldest            # some of them
+    uv run pytest --evals                      # every scenario
+    uv run pytest --evals -k oldest            # some of them
 
 Each run writes a report to tests/evals/reports/.
 """

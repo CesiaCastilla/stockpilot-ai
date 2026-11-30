@@ -1,5 +1,5 @@
 """Fixtures for the evals: a real PostgreSQL, like the integration tests, and the
-real AI model from .env. Run them with: uv run pytest -m eval"""
+real AI model from .env. Run them with: uv run pytest --evals"""
 
 import os
 import time
