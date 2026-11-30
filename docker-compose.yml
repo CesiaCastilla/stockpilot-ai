@@ -1,3 +1,24 @@
+# Everything:        docker compose up --build -d
+# Only the database: docker compose up -d db (to run the app with uv)
+
+# What the api, the scheduler and the migrations share: the image and the settings.
+x-app: &app
+  build: .
+  image: stockpilot:local
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    # Inside Compose the database is the db service, not localhost as in .env.
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-stockpilot}:${POSTGRES_PASSWORD:-stockpilot}@db:5432/${POSTGRES_DB:-stockpilot}
+  # Ollama, or anything else on your machine, is at host.docker.internal:
+  # inside a container, localhost is the container itself.
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
 services:
   db:
     image: postgres:16-alpine
@@ -14,6 +35,30 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Runs once, before the api and the scheduler start.
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "${API_PORT:-8000}:8000"
+    restart: unless-stopped
+
+  scheduler:
+    <<: *app
+    command: ["python", "-m", "stockpilot.workflows.scheduler"]
+    # The image's health check asks the API; the scheduler serves no HTTP.
+    healthcheck:
+      disable: true
+    # Ctrl+C, not SIGTERM: the scheduler stops cleanly and logs it.
+    stop_signal: SIGINT
+    restart: unless-stopped
 
 volumes:
   pgdata:

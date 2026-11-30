@@ -63,7 +63,7 @@ Reglas:
 
 - Los tests no usan red ni el modelo real: APIs externas con respx y el LLM con `FakeChatModel` de LangChain.
 - Integración con PostgreSQL real vía Testcontainers.
-- Las evals del agente con el modelo real llevan la marca `eval` y no corren en CI.
+- Las evals del agente con el modelo real llevan la marca `eval`, corren solo con `--evals` y nunca en CI.
 - Meta de cobertura: 80% o más en servicios y validadores.
 - Cada funcionalidad nueva viene con sus tests en el mismo cambio.
 
@@ -83,7 +83,10 @@ Reglas:
 
 ```bash
 uv sync                                   # instalar dependencias
-docker compose up -d db                   # levantar PostgreSQL 16
+uv run pre-commit install                 # chequeos antes de cada commit (Ruff, mypy, tests unitarios, archivos)
+docker compose up --build -d              # todo en contenedores: base, migraciones, API y scheduler
+docker compose run --rm api python scripts/seed.py  # seed dentro de Docker
+docker compose up -d db                   # solo PostgreSQL 16, para correr la app con uv
 uv run alembic upgrade head               # aplicar migraciones
 uv run python scripts/seed.py             # red ficticia: 30 concesionarios, 2.000 unidades, 180 días de ventas (--reset para regenerar)
 uv run python -m stockpilot.workflows.sync_dealer_locations  # coordenadas y nombres oficiales de concesionarios (Georef)
@@ -95,7 +98,7 @@ uv run python scripts/check_llm.py        # prueba el modelo de IA configurado (
 uv run pytest                             # tests (sin evals); los de integración necesitan Docker
 uv run pytest -m "not integration"        # solo unitarios, sin Docker
 uv run pytest --cov                       # con cobertura (mínimo 80%, como en CI)
-uv run pytest -m eval                     # evals del agente con el modelo real (no corren en CI); reporte en tests/evals/reports/
+uv run pytest --evals                     # evals del agente con el modelo real (solo con --evals, nunca en CI); reporte en tests/evals/reports/
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src tests scripts
 ```
