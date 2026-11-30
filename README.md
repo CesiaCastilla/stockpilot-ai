@@ -11,10 +11,12 @@ Python backend with an AI agent (LangGraph) that reallocates new vehicle units a
 Requirements: Docker.
 
 ```bash
-cp .env.example .env                                  # add GOOGLE_API_KEY for the agent
-docker compose up --build -d                          # database, migrations, API and scheduler
-docker compose run --rm api python scripts/seed.py    # fictitious dealer network
+cp .env.example .env                                          # add GOOGLE_API_KEY for the agent
+docker compose run --build --rm api python scripts/seed.py    # database, migrations and a fictitious dealer network
+docker compose up -d                                          # API and scheduler
 ```
+
+The seed goes first: when the scheduler starts, it gives every dealer its coordinates (Georef), which the agent needs to measure distances.
 
 Then open http://localhost:8000/health (API and database status) or http://localhost:8000/docs (OpenAPI). Stop everything with `docker compose down`; add `--volumes` to delete the data too.
 
@@ -30,16 +32,24 @@ Start a run with `POST /api/v1/agent/runs` and follow it with `GET /api/v1/agent
 
 To run without a key, use a local model with [Ollama](https://ollama.com) that supports tool calling: set `LLM_PROVIDER=ollama` and `LLM_MODEL` (for example `qwen3:8b`). From the containers, Ollama on your machine is at `OLLAMA_BASE_URL=http://host.docker.internal:11434`. Tests never call a real model.
 
-## Daily detection
+## Scheduled jobs
 
-Every morning at 06:00 (Buenos Aires time), a job measures coverage and aging across the network and, if a transfer can fix some shortage, starts the agent. Its proposals wait for people like any other. On a morning with nothing to fix, it does not call the model at all.
+The scheduler runs two jobs every day, in Buenos Aires time:
+
+| Job | When | What it does |
+|---|---|---|
+| `sync_dealer_locations` | 02:00, and when the scheduler starts | Gives coordinates and official names (Georef) to dealers that have none. Without new dealers it does not call Georef. |
+| `daily_detection` | 06:00 | Measures coverage and aging across the network and, if a transfer can fix some shortage, starts the agent. Its proposals wait for people like any other. On a morning with nothing to fix, it does not call the model at all. |
 
 ```bash
-uv run python -m stockpilot.workflows.daily_detection   # run it once, now
-uv run python -m stockpilot.workflows.scheduler         # run it every day at DAILY_DETECTION_AT
+uv run python -m stockpilot.workflows.scheduler         # both, on schedule (DEALER_LOCATION_SYNC_AT, DAILY_DETECTION_AT)
+uv run python -m stockpilot.workflows.sync_dealer_locations   # one of them, once, now
+uv run python -m stockpilot.workflows.daily_detection
 ```
 
-The scheduler is a process of its own, not part of the API: every API worker would run the job again. The job skips a day when another agent run is in progress, and first marks as failed any run left `running` by a process that stopped (`AGENT_RUN_ABANDONED_AFTER_MINUTES`). Its exit code is 1 when there is no AI model or the run failed, so any scheduler can tell.
+The location sync also runs at start because a laptop is rarely on at 02:00; the detection does not, since it calls the AI model. The scheduler is a process of its own, not part of the API: every API worker would run the jobs again. The detection skips a day when another agent run is in progress, and first marks as failed any run left `running` by a process that stopped (`AGENT_RUN_ABANDONED_AFTER_MINUTES`). Each job's exit code is 1 when it failed, so any scheduler can tell.
+
+With real data, the nightly job could also decode the VIN of new units with NHTSA vPIC and flag those that disagree with the catalog, a common data entry error. It is left out here: the VINs are fictitious, so vPIC has nothing to return.
 
 ## Agent evals
 

@@ -68,7 +68,9 @@ class Settings(BaseSettings):
     # 3 attempts, takes at most 30 minutes: twice that and more is not slow, it is gone.
     agent_run_abandoned_after_minutes: PositiveInt = 120
 
-    # The daily detection job: when the scheduler runs it, in the network's time zone.
+    # When the scheduler runs each job, in the network's time zone. The location
+    # sync goes first, so dealers added during the day have coordinates by then.
+    dealer_location_sync_at: time = time(2, 0)
     daily_detection_at: time = time(6, 0)
     scheduler_timezone: ZoneInfo = ZoneInfo("America/Argentina/Buenos_Aires")
 

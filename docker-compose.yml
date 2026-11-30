@@ -1,4 +1,5 @@
-# Everything:        docker compose up --build -d
+# First time:        docker compose run --build --rm api python scripts/seed.py
+#                    docker compose up -d
 # Only the database: docker compose up -d db (to run the app with uv)
 
 # What the api, the scheduler and the migrations share: the image and the settings.
