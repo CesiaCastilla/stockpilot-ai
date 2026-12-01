@@ -99,6 +99,7 @@ uv run pytest                             # tests (sin evals); los de integraci�
 uv run pytest -m "not integration"        # solo unitarios, sin Docker
 uv run pytest --cov                       # con cobertura (mínimo 80%, como en CI)
 docker run --rm --network host -v ./postman:/etc/newman postman/newman:6.1.3-alpine run stockpilot.postman_collection.json  # colección de Postman (con la API levantada)
+docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -v ./docs/images:/work -w /work mcr.microsoft.com/playwright:v1.65.1-noble sh -c "npm install --prefix /tmp playwright@1.65.1 && NODE_PATH=/tmp/node_modules node take_screenshots.js"  # capturas del README (API con seed en :8000)
 uv run pytest --evals                     # evals del agente con el modelo real (solo con --evals, nunca en CI); reporte en tests/evals/reports/
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src tests scripts
