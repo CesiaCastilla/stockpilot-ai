@@ -1,4 +1,4 @@
-"""Transfer orders. There is no POST to create one: only the agent proposes."""
+"""Transfer orders: proposed by the agent or by a person, decided by a person."""
 
 from typing import Any
 
@@ -8,7 +8,12 @@ from stockpilot.api.dependencies import AgentRunServiceDep, ModelFactoryDep, Tra
 from stockpilot.api.params import Limit, Offset
 from stockpilot.domain.transfers import TransferOrderStatus
 from stockpilot.schemas.common import DatabaseId, ErrorResponse, Page
-from stockpilot.schemas.transfers import TransferOrderRead, TransferRejection
+from stockpilot.schemas.transfers import (
+    TransferErrorResponse,
+    TransferOrderRead,
+    TransferProposal,
+    TransferRejection,
+)
 from stockpilot.services.agent_runs import AgentRunService, ModelFactory
 
 router = APIRouter(prefix="/transfer-orders", tags=["transfer orders"])
@@ -20,9 +25,31 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
     **_NOT_FOUND,
     status.HTTP_409_CONFLICT: {
         "model": ErrorResponse,
-        "description": "Already decided, or it can no longer be executed",
+        "description": "Already decided, or it can no longer be executed "
+        "(then with the broken rules, as in POST)",
     },
 }
+
+
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        status.HTTP_409_CONFLICT: {
+            "model": TransferErrorResponse,
+            "description": "It breaks transfer rules: every one it breaks",
+        }
+    },
+)
+def propose_transfer_order(
+    payload: TransferProposal, service: TransferServiceDep
+) -> TransferOrderRead:
+    """Propose a transfer by hand. The same rules as for the agent's proposals
+    check it, and it waits as pending until someone approves or rejects it.
+
+    409, not 422: the request is well formed, but the network does not allow
+    it now (the unit is reserved, the yard is full)."""
+    return TransferOrderRead.model_validate(service.propose(payload))
 
 
 @router.get("")

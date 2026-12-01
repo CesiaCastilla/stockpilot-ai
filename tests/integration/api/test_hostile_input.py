@@ -141,6 +141,7 @@ def ids(db_session: Session) -> dict[str, int | str]:
     db_session.commit()
     return {
         "dealer_id": dealer.id,
+        "destination_dealer_id": destination.id,
         "trim_id": trim.id,
         "vehicle_model_id": trim.vehicle_model_id,
         "model_id": trim.vehicle_model_id,

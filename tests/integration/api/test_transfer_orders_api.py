@@ -302,8 +302,10 @@ def test_unit_taken_by_a_customer_is_not_shipped(
     response = api_client.post(f"{URL}/{order.id}/approve")
 
     assert response.status_code == 409
+    message = f"Unit {VIN} is {taken.json()['status']}: only units in a yard can be transferred"
     assert response.json() == {
-        "detail": f"Unit {VIN} is {taken.json()['status']}: only units in a yard can be transferred"
+        "detail": message,
+        "violations": [{"rule": "unit_available", "message": message}],
     }
     assert api_client.get(f"{URL}/{order.id}").json()["status"] == "pending"
 
@@ -426,8 +428,106 @@ def test_unknown_order_is_a_404(api_client: TestClient, method: str, path: str) 
     assert response.json() == {"detail": "Transfer order 999999 not found"}
 
 
-def test_orders_cannot_be_created_by_hand(api_client: TestClient) -> None:
-    assert api_client.post(URL, json={}).status_code == 405
+# --- Propose by hand ------------------------------------------------------------
+
+
+def _proposal(vin: str, destination: Dealer, **changes: Any) -> dict[str, Any]:
+    return {
+        "vin": vin,
+        "destination_dealer_id": destination.id,
+        "reason": "D002 sold out of this trim",
+        **changes,
+    }
+
+
+def test_a_person_can_propose_a_transfer(
+    api_client: TestClient, unit: Unit, origin: Dealer, destination: Dealer
+) -> None:
+    response = api_client.post(URL, json=_proposal(" 8zzzzz12345670001 ", destination))
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["vin"] == VIN
+    assert (body["origin_dealer_code"], body["destination_dealer_code"]) == ("D001", "D002")
+    assert (body["status"], body["reason"]) == ("pending", "D002 sold out of this trim")
+    # No agent run: approving or rejecting it resumes nothing.
+    assert body["agent_run_id"] is None
+    assert api_client.get(f"{URL}/{body['id']}").json() == body
+
+
+def test_a_proposal_moves_nothing_until_approved(
+    api_client: TestClient, db_session: Session, unit: Unit, destination: Dealer
+) -> None:
+    order_id = api_client.post(URL, json=_proposal(VIN, destination)).json()["id"]
+
+    assert api_client.get(f"/api/v1/units/{unit.id}").json()["dealer_id"] == unit.dealer_id
+    assert _events(db_session) == 0
+
+    assert api_client.post(f"{URL}/{order_id}/approve").json()["status"] == "approved"
+    assert api_client.get(f"/api/v1/units/{unit.id}").json()["status"] == "in_transit"
+
+
+def test_a_proposal_that_breaks_rules_answers_every_rule(
+    api_client: TestClient, db_session: Session, unit: Unit, destination: Dealer, trim: Trim
+) -> None:
+    api_client.post(f"/api/v1/units/{unit.id}/reserve")
+    for number in range(2):
+        _unit(db_session, trim, destination, vin=f"8ZZZZZ1234567100{number}")
+
+    response = api_client.post(URL, json=_proposal(VIN, destination))
+
+    assert response.status_code == 409
+    body = response.json()
+    assert [v["rule"] for v in body["violations"]] == ["unit_available", "yard_has_room"]
+    assert body["detail"] == "; ".join(v["message"] for v in body["violations"])
+    assert api_client.get(URL).json()["total"] == 0
+
+
+def test_an_invented_vin_is_rejected_like_the_agent_s(
+    api_client: TestClient, destination: Dealer
+) -> None:
+    response = api_client.post(URL, json=_proposal("8ZZZZZ99999999999", destination))
+
+    assert response.status_code == 409
+    assert response.json()["violations"] == [
+        {"rule": "unit_exists", "message": "Unit 8ZZZZZ99999999999 does not exist"}
+    ]
+
+
+def test_a_unit_already_proposed_is_not_proposed_twice(
+    api_client: TestClient, order: TransferOrder, destination: Dealer
+) -> None:
+    response = api_client.post(URL, json=_proposal(VIN, destination))
+
+    assert response.status_code == 409
+    assert [v["rule"] for v in response.json()["violations"]] == ["not_already_proposed"]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"reason": ""},
+        {"destination_dealer_id": 0},
+        {"origin_dealer_id": 1},  # the database knows where the unit is
+    ],
+    ids=["empty-reason", "zero-id", "unknown-field"],
+)
+def test_a_malformed_proposal_is_a_422(
+    api_client: TestClient, unit: Unit, destination: Dealer, changes: dict[str, Any]
+) -> None:
+    response = api_client.post(URL, json=_proposal(VIN, destination, **changes))
+
+    assert response.status_code == 422
+    assert api_client.get(URL).json()["total"] == 0
+
+
+def test_the_openapi_documents_the_broken_rules(api_client: TestClient) -> None:
+    conflict = api_client.get("/openapi.json").json()["paths"]["/api/v1/transfer-orders"]["post"][
+        "responses"
+    ]["409"]
+
+    schema = conflict["content"]["application/json"]["schema"]["$ref"]
+    assert schema.endswith("/TransferErrorResponse")
 
 
 def test_dealer_with_orders_cannot_be_deleted(
