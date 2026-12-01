@@ -98,6 +98,7 @@ uv run python scripts/check_llm.py        # prueba el modelo de IA configurado (
 uv run pytest                             # tests (sin evals); los de integración necesitan Docker
 uv run pytest -m "not integration"        # solo unitarios, sin Docker
 uv run pytest --cov                       # con cobertura (mínimo 80%, como en CI)
+docker run --rm --network host -v ./postman:/etc/newman postman/newman:6.1.3-alpine run stockpilot.postman_collection.json  # colección de Postman (con la API levantada)
 uv run pytest --evals                     # evals del agente con el modelo real (solo con --evals, nunca en CI); reporte en tests/evals/reports/
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src tests scripts

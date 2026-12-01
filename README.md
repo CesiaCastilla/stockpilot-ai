@@ -28,7 +28,7 @@ The agent uses Gemini by default. Create a free API key in [Google AI Studio](ht
 docker compose run --rm api python scripts/check_llm.py   # one request: prints the tool the model asked for
 ```
 
-Start a run with `POST /api/v1/agent/runs` and follow it with `GET /api/v1/agent/runs/{id}`. Every transfer the agent proposes goes through the validator and waits in `/api/v1/transfer-orders?status=pending` until a person approves or rejects it. Meanwhile the run is `waiting`, saved by LangGraph's PostgreSQL checkpointer, so it survives a restart; when its last order is decided it resumes, and for a rejected one it may propose a replacement, once.
+Start a run with `POST /api/v1/agent/runs` and follow it with `GET /api/v1/agent/runs/{id}`. Every transfer the agent proposes (or a person, with `POST /api/v1/transfer-orders`) goes through the validator and waits in `/api/v1/transfer-orders?status=pending` until a person approves or rejects it. Meanwhile the run is `waiting`, saved by LangGraph's PostgreSQL checkpointer, so it survives a restart; when its last order is decided it resumes, and for a rejected one it may propose a replacement, once.
 
 To run without a key, use a local model with [Ollama](https://ollama.com) that supports tool calling: set `LLM_PROVIDER=ollama` and `LLM_MODEL` (for example `qwen3:8b`). From the containers, Ollama on your machine is at `OLLAMA_BASE_URL=http://host.docker.internal:11434`. Tests never call a real model.
 
@@ -50,6 +50,18 @@ uv run python -m stockpilot.workflows.daily_detection
 The location sync also runs at start because a laptop is rarely on at 02:00; the detection does not, since it calls the AI model. The scheduler is a process of its own, not part of the API: every API worker would run the jobs again. The detection skips a day when another agent run is in progress, and first marks as failed any run left `running` by a process that stopped (`AGENT_RUN_ABANDONED_AFTER_MINUTES`). Each job's exit code is 1 when it failed, so any scheduler can tell.
 
 With real data, the nightly job could also decode the VIN of new units with NHTSA vPIC and flag those that disagree with the catalog, a common data entry error. It is left out here: the VINs are fictitious, so vPIC has nothing to return.
+
+## API collection
+
+`postman/stockpilot.postman_collection.json` walks through the API in order, with 72 assertions: catalog, dealers, the lifecycle of a unit, and the core of the project. A transfer is proposed and the validator rejects an invented VIN, a reserved unit, a unit proposed twice and a full yard. A valid one waits as pending; once approved, the unit leaves for its destination, and a rejected one stays where it was. Proposals are made by hand (`POST /api/v1/transfer-orders`), through the same rules as the agent's, so no AI model is needed.
+
+Each run creates its own model, dealers and units, named with a run id, so it works on an empty or a seeded database (that data stays). CI runs it with Newman against the Docker image. To run it yourself, with the API up, import it in Postman or:
+
+```bash
+docker run --rm --network host -v ./postman:/etc/newman postman/newman:6.1.3-alpine run stockpilot.postman_collection.json
+```
+
+It leaves out starting an agent run: with a real key, every run of the collection would call the AI model.
 
 ## Agent evals
 
@@ -81,4 +93,4 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy src tests scripts
 ```
 
-Before every commit, pre-commit runs Ruff, mypy, the unit tests and file checks, including one that blocks Google API keys. CI (GitHub Actions) runs them all, plus the integration tests with coverage and a build of the Docker image that must answer its health check, on every push to `main` and every pull request.
+Before every commit, pre-commit runs Ruff, mypy, the unit tests and file checks, including one that blocks Google API keys. CI (GitHub Actions) runs them all, plus the integration tests with coverage, a build of the Docker image that must answer its health check, and the Postman collection against it, on every push to `main` and every pull request.
