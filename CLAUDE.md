@@ -87,6 +87,8 @@ uv run pre-commit install                 # chequeos antes de cada commit (Ruff,
 docker compose run --build --rm api python scripts/seed.py  # en contenedores: base, migraciones y seed (primero)
 docker compose up -d                      # API y scheduler (al arrancar, el scheduler sincroniza coordenadas)
 docker compose up -d db                   # solo PostgreSQL 16, para correr la app con uv
+docker compose --profile n8n up -d        # además n8n en :5678 (workflow en n8n/daily_detection.json)
+docker compose exec n8n n8n import:workflow --input=/workflows/daily_detection.json  # importar el workflow (queda inactivo)
 uv run alembic upgrade head               # aplicar migraciones
 uv run python scripts/seed.py             # red ficticia: 30 concesionarios, 2.000 unidades, 180 días de ventas (--reset para regenerar)
 uv run python -m stockpilot.workflows.sync_dealer_locations  # coordenadas y nombres oficiales de concesionarios (Georef)

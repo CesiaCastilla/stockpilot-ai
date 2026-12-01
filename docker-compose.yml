@@ -61,5 +61,26 @@ services:
     stop_signal: SIGINT
     restart: unless-stopped
 
+  # Optional: the daily detection as an n8n workflow (n8n/daily_detection.json),
+  # calling the API. Only with: docker compose --profile n8n up -d
+  n8n:
+    image: n8nio/n8n:2.48.4
+    profiles: ["n8n"]
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    environment:
+      GENERIC_TIMEZONE: America/Argentina/Buenos_Aires
+      TZ: America/Argentina/Buenos_Aires
+      # No usage data sent to n8n.
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+    volumes:
+      - n8ndata:/home/node/.n8n
+      - ./n8n:/workflows:ro
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  n8ndata:

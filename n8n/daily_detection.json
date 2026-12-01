@@ -1,0 +1,571 @@
+{
+  "id": "stockpilotDaily1",
+  "name": "StockPilot daily detection",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * *"
+            }
+          ]
+        },
+        "misfirePolicy": "coalesce",
+        "misfireGraceSeconds": 3600
+      },
+      "id": "46730659-28c2-5d74-be4e-d2d82173bf4b",
+      "name": "Every day at 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "90ae8b7a-2f36-5cae-9bb9-9f2b2afb311f",
+      "name": "Run now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7040cce6-6e7d-59c5-ae3d-69bc4fe13356",
+              "name": "apiUrl",
+              "value": "http://api:8000",
+              "type": "string"
+            },
+            {
+              "id": "2e1e72e2-e5b3-5018-92f8-39165bb3ff37",
+              "name": "maxProposals",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "1383d26d-1530-5ccb-9b57-9f48320af1bd",
+              "name": "pollSeconds",
+              "value": 30,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9d63e8ae-b231-5264-a72d-2f7484e15937",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.apiUrl }}/api/v1/network/shortages",
+        "options": {}
+      },
+      "id": "15394fbb-ba31-590e-9383-75b7a89a2b3f",
+      "name": "Get shortages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The same rule as can_be_served in services/coverage.py: units still\n// needed after the pending orders, and room for them in the yard.\nconst items = $input.first().json.items;\nconst servable = items.filter((s) => s.units_needed > 0 && s.free_places > 0);\nreturn [{ json: { shortages: items.length, servable: servable.length } }];"
+      },
+      "id": "0467f260-c09b-5b2c-a240-1bdf90dfff22",
+      "name": "Count what a transfer can fix",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4038678b-da43-5f50-98a1-a878e56b63f8",
+              "leftValue": "={{ $json.servable }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "94220996-9aa1-56e5-aeb2-9a54775ed6a9",
+      "name": "Anything to fix?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        880,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "7ab7dd7b-106e-5fbc-81da-dce9e7d5a7c9",
+      "name": "Nothing to fix today",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.apiUrl }}/api/v1/agent/runs?limit=50",
+        "options": {}
+      },
+      "id": "3b83da5b-53ae-5142-800f-e3b260307301",
+      "name": "Get recent runs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dc612394-b3ae-54f9-8b59-751630012dfe",
+              "leftValue": "={{ $json.items.some((run) => run.status === 'running') }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d3cc16e4-9365-5871-9664-709c465901b2",
+      "name": "Another run in progress?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "476484c1-9c9e-5621-bc37-9dc1a018a477",
+      "name": "Skip: two runs would cover the same shortages",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.apiUrl }}/api/v1/agent/runs",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ max_proposals: $('Settings').first().json.maxProposals }) }}",
+        "options": {}
+      },
+      "id": "3765e1e3-571d-57b8-b2b2-f3b6d7013153",
+      "name": "Start agent run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1540,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $('Settings').first().json.pollSeconds }}",
+        "unit": "seconds"
+      },
+      "id": "8dba44e4-2921-54de-bb5b-8bf562fdb265",
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        100
+      ],
+      "webhookId": "1077aa92-090a-5e54-a076-e947451a7b21"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.apiUrl }}/api/v1/agent/runs/{{ $('Start agent run').first().json.id }}",
+        "options": {}
+      },
+      "id": "b855f81d-2e40-552a-b4f3-a495076134da",
+      "name": "Get the run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1980,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "22be33db-df80-5b8f-854e-21ce1f2377df",
+              "leftValue": "={{ $json.status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "running"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9cfed90e-8956-507b-90dc-cfcc5be04781",
+      "name": "Still running?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2200,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "04b7da2a-6c8d-5d85-95ad-c375cb97dab6",
+              "leftValue": "={{ $json.status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "failed"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "69e3ae4a-cb14-5f98-97ed-b62eae6aaf09",
+      "name": "Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2420,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'Agent run ' + $json.id + ' failed: ' + $json.error }}"
+      },
+      "id": "0c33aafe-76be-5b2c-a1b2-ff7bb3c90ce9",
+      "name": "Run failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "65929d36-c25a-5016-a063-5667d8f65858",
+              "name": "run_id",
+              "value": "={{ $json.id }}",
+              "type": "number"
+            },
+            {
+              "id": "b425f38a-9c3e-53ad-b9f0-4921c29ea6a0",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "fbd53d94-3907-5c28-8f7c-609dd864ff7f",
+              "name": "outcome",
+              "value": "={{ $json.outcome }}",
+              "type": "string"
+            },
+            {
+              "id": "5b39aa0e-ad98-5d91-bb50-6947a21c24a2",
+              "name": "orders",
+              "value": "={{ $json.submissions.filter((s) => s.order_id).length }}",
+              "type": "number"
+            },
+            {
+              "id": "c2bb5aa8-ee31-5e62-95d1-15e2f0c8b0e1",
+              "name": "summary",
+              "value": "={{ $json.summary }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "afcf4480-2630-5302-bdce-40666b015328",
+      "name": "Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## StockPilot daily detection\nThe same flow as `python -m stockpilot.workflows.daily_detection`, through the API. Use one or the other: both would start a run at 06:00.\n\nSet `apiUrl` in **Settings**. Proposals wait for people in `/api/v1/transfer-orders?status=pending`.",
+        "height": 220,
+        "width": 420
+      },
+      "id": "1c25e72e-c368-5938-b674-87e9e8cd6c71",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -340
+      ]
+    }
+  ],
+  "connections": {
+    "Every day at 06:00": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Get shortages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get shortages": {
+      "main": [
+        [
+          {
+            "node": "Count what a transfer can fix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count what a transfer can fix": {
+      "main": [
+        [
+          {
+            "node": "Anything to fix?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything to fix?": {
+      "main": [
+        [
+          {
+            "node": "Get recent runs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nothing to fix today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get recent runs": {
+      "main": [
+        [
+          {
+            "node": "Another run in progress?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Another run in progress?": {
+      "main": [
+        [
+          {
+            "node": "Skip: two runs would cover the same shortages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Start agent run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start agent run": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Get the run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the run": {
+      "main": [
+        [
+          {
+            "node": "Still running?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still running?": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failed?": {
+      "main": [
+        [
+          {
+            "node": "Run failed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires"
+  },
+  "pinData": {},
+  "tags": []
+}

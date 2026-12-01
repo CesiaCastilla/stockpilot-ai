@@ -473,3 +473,18 @@ In progress.
 - The first screenshot showed the top of the page instead of the operation: the element positions were relative to the viewport, not to the page.
 - Swagger drew the request box again after executing, undoing its smaller size; the style is now applied after executing.
 - Run as root, the screenshot container left `node_modules` in the repository and images owned by root; it now runs as the user and installs Playwright in `/tmp`.
+
+### Daily detection as an n8n workflow
+
+**Delegated:** the n8n workflow (`n8n/daily_detection.json`) that runs the daily detection through the API, and an optional n8n service in Docker Compose, behind its own profile.
+
+**Validated by:**
+- Node versions and parameters taken from the definitions exported by the pinned n8n version, not written from memory.
+- The workflow imported and run with the n8n CLI against the Docker stack, through each of its paths: an empty database (nothing to fix), a run already in progress (skipped), no AI key (the 503 and the API's message stop it), and the polling loop until a run fails (two polls, then the error).
+- One full run with the real model: the agent started, the workflow polled it and ended with the run waiting for people, with 5 pending orders, in 34 seconds.
+
+**Corrected:**
+- The first full run ended before the first poll, so the polling loop and the failed branch had not run; a test copy of the workflow covered them without the model.
+- The n8n CLI could not run next to the n8n server in the same container: both wanted the same task broker port, so the CLI got another one.
+
+**Decision recorded:** the workflow repeats the rule of `can_be_served` to count the shortages a transfer can fix; the code in `services/coverage.py` stays the source of truth. It is exported inactive, so it never starts a second run next to the scheduler's.

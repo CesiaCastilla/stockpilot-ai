@@ -145,6 +145,17 @@ Each run is audited in `agent_runs`: its request, every tool call, every proposa
 
 The scheduler is a process of its own, not part of the API, so no API worker runs a job twice. Each job also runs once from the command line, for example `docker compose run --rm api python -m stockpilot.workflows.daily_detection`, and exits with 1 when it failed, so any scheduler can tell. With real data, the nightly job could also check the VIN of new units against NHTSA vPIC; with fictitious VINs, vPIC has nothing to return.
 
+### The same flow in n8n
+
+[`n8n/daily_detection.json`](n8n/daily_detection.json) is the daily detection as an [n8n](https://n8n.io) workflow that only calls the API. It runs at 06:00 or by hand, reads the shortages, and stops if no transfer can fix one or if another run is in progress. Otherwise it starts the agent, polls the run until it ends or waits for people, and fails visibly if the run fails.
+
+```bash
+docker compose --profile n8n up -d                                                      # n8n at http://localhost:5678
+docker compose exec n8n n8n import:workflow --input=/workflows/daily_detection.json
+```
+
+Open n8n, create its local owner account, and run the workflow with **Execute workflow**. It is imported inactive: activate it only if the scheduler's detection is stopped, or both would start a run every morning.
+
 ## Testing
 
 | Level | What | Where it runs |
