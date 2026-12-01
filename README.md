@@ -18,6 +18,8 @@ docker compose up -d                                          # API and schedule
 
 The seed goes first: when the scheduler starts, it gives every dealer its coordinates (Georef), which the agent needs to measure distances.
 
+Something not working, or an external API down? See the [runbooks](docs/runbooks/README.md): starting the environment, external APIs, reprocessing an agent run and adding an agent tool.
+
 Then open http://localhost:8000/health (API and database status) or http://localhost:8000/docs (OpenAPI). Stop everything with `docker compose down`; add `--volumes` to delete the data too.
 
 ## AI model
