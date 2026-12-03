@@ -36,7 +36,7 @@ Leelo con las herramientas de Claude Docs antes de planificar una fase nueva. Si
 - APScheduler para jobs locales; n8n es un extra
 - pytest, pytest-cov, respx, Testcontainers, pytest-bdd; colección Postman ejecutada con Newman en CI
 - Ruff, mypy, pre-commit, structlog
-- Docker + Docker Compose, GitHub Actions; Cloud Run + Cloud SQL como extra
+- Docker + Docker Compose, GitHub Actions; despliegue en AWS como extra (serverless: Lambda, Aurora Serverless v2 con configuración express, EventBridge Scheduler, ECR, Parameter Store; infraestructura con Terraform; solo región us-east-2)
 
 ## Arquitectura y reglas
 
@@ -115,6 +115,6 @@ Actualizá esta sección cuando cambien los comandos.
 2. API y negocio: CRUD, estados de la unidad y VIN, cobertura y aging, tests. **Hecha.**
 3. Integraciones: vPIC, Georef, DolarApi, feriados (ArgentinaDatos), con mocks. **Hecha.**
 4. Agente IA: grafo, herramientas, validador, aprobación humana, evals y job diario de detección. Hito: MVP. **Hecha.**
-5. Automatización y presentación: demás jobs, runbooks, README final, Postman + Newman, Cloud Run (extra). **En curso.**
+5. Automatización y presentación: demás jobs, runbooks, README final, Postman + Newman, despliegue en AWS (extra). **En curso.**
 
 Actualizá este estado al cerrar cada fase.
