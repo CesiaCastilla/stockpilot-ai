@@ -488,3 +488,22 @@ In progress.
 - The n8n CLI could not run next to the n8n server in the same container: both wanted the same task broker port, so the CLI got another one.
 
 **Decision recorded:** the workflow repeats the rule of `can_be_served` to count the shortages a transfer can fix; the code in `services/coverage.py` stays the source of truth. It is exported inactive, so it never starts a second run next to the scheduler's.
+
+### AWS deployment design and the Aurora spike
+
+**Delegated:** comparing ways to deploy on AWS with their prices, the serverless design written into the proposal (Lambda, Aurora Serverless v2, EventBridge Scheduler, Terraform), and a spike with the AWS CLI to check the riskiest piece before writing code: a free-plan Aurora cluster with express configuration.
+
+**Validated by:**
+- Prices taken from the AWS Pricing API for us-east-2, not from memory.
+- A test cluster created with the CLI after the author's approval, then watched minute by minute: it paused to 0 ACU about 5 minutes after the last connection, and the first connection after a pause took 21 seconds.
+- The project run unchanged against it with an IAM token and verified TLS: migrations, the seed, API reads and the agent's checkpoint tables, on PostgreSQL 17.9.
+- The author checked the billing console the next day: USD 0.04 of database use, taken from the free plan's credits.
+- The test cluster deleted with the CLI once the author approved, then checked: no cluster or instance left in the region.
+
+**Corrected:**
+- The first design assumed Aurora Serverless with a VPC; on the free plan, Aurora PostgreSQL only comes with express configuration (no VPC, IAM access only, at most 4 ACU), which the Terraform `aws` provider cannot create yet, so the design uses the `awscc` provider for it.
+- The cost estimate went from about USD 3 a month to USD 3 to 5, after measuring that the cluster sits at 1.5 ACU for 5 minutes before it pauses.
+- TLS verification failed with the RDS certificate bundle: the endpoint uses a certificate from Amazon's public CA. psycopg's wheel ships its own OpenSSL, so `sslrootcert=system` failed too; the system CA file works.
+- The design said PostgreSQL 16; express configuration runs 17, so CI will test both.
+
+**Decision recorded:** the author chose serverless over a single EC2 instance with Docker Compose, only Terraform (no CloudFormation or SAM), access to the API only with her AWS identity, and taking everything down before the free plan ends on 2027-06-01.
