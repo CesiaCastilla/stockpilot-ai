@@ -16,6 +16,7 @@ dependencies = [
     "langchain-google-genai>=3.2.0",
     "langchain-ollama>=1.2.0",
     "langgraph-checkpoint-postgres>=3.2.1",
+    "mangum>=0.22.0",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.3",
     "sqlalchemy>=2.1.9",
@@ -63,6 +64,11 @@ markers = [
     "integration: needs Docker (Testcontainers) to run a real PostgreSQL",
     "eval: agent regression evals against the real LLM; run only with --evals, never in CI",
 ]
+filterwarnings = [
+    # Mangum 0.22 asks asyncio for a loop the old way; Python 3.12, the Lambda
+    # runtime's, only warns. Revisit before moving to a Python that raises.
+    "ignore:There is no current event loop:DeprecationWarning:mangum.adapter",
+]
 
 [tool.coverage.run]
 source = ["stockpilot"]
@@ -85,7 +91,7 @@ dev = [
     "respx>=0.23.1",
     "ruff>=0.17.6",
     "testcontainers[postgres]>=4.15.0",
-    "types-boto3[lambda,rds]>=1.44.18",
+    "types-boto3[lambda,rds,ssm]>=1.44.18",
     "types-pyyaml>=6.0.12.20261122",
 ]
 

@@ -546,3 +546,22 @@ In progress.
 - Two mistakes in the new tests: a rejection without its required reason, and type stubs that do not declare botocore's `Config` attributes.
 
 **Decision recorded:** after a decision, a resume that cannot be launched does not fail the request, since the decision is already saved; the run stays waiting without replacements, as the runbook explains.
+
+### Lambda handlers and image
+
+**Delegated:** the three Lambda entry points (the API through Mangum, the agent, and the jobs, migrations and seed), reading the AI key from Parameter Store, the `lambda` stage of the Dockerfile on AWS's Python base image, and one place that opens and closes what an agent run needs outside the API.
+
+**Validated by:**
+- Reading Mangum's source before designing: it runs the app's lifespan around every invocation, so the API closes its connections after each request with the code it already had.
+- The image run locally under the Lambda emulator its base brings, against PostgreSQL 17: migrations, the seed and its refusal the second time, an unknown task refused, the location sync, the API answering Function URL events, a run started without a key (503), and the agent given the same task twice, which ran it once. After every invocation, 0 connections were left open.
+- Unit tests: the key read from Parameter Store once, an environment key winning, an unreadable key logged and read again on the next invocation, Parameter Store errors with botocore's Stubber, the API built again until the key is read, each task and a failed one.
+- Integration tests: the task function migrating an empty database, and the agent function running a task once, with no connection left open.
+- 6 manual mutations (a failed read cached, the app never rebuilt, a failed job reported as success, the checkpointer left open, the seed wiping data, a task running the wrong job), all caught.
+- The whole suite: 1,162 tests, 100% coverage; `docker compose build` still builds the usual image.
+
+**Corrected:**
+- The first API handler kept the app built on the first invocation even when the key could not be read, so the agent would have stayed without a key until the environment was recycled.
+- The first log test captured nothing: the handler configures logging as on AWS, which replaced the capture; it now reads the JSON lines on stdout, as CloudWatch would.
+- mypy asked for the patched modules to be imported directly, not through the module under test.
+
+**Decision recorded:** the Lambda image uses AWS's Python base image rather than the API's `python:3.12-slim`, for its runtime client and its local emulator, at the cost of installing the locked packages again. The seed never runs with `--reset` on AWS: wiping the data stays a deliberate, manual step.

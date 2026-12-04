@@ -15,15 +15,12 @@ import structlog
 from langchain_core.language_models import BaseChatModel
 from sqlalchemy.orm import Session
 
-from stockpilot.agents.checkpoints import CheckpointStore
 from stockpilot.agents.llm import LlmNotConfiguredError, build_chat_model
-from stockpilot.agents.tools import build_tool_context, build_tools
+from stockpilot.agents.runtime import agent_runtime
 from stockpilot.core.config import Settings, get_settings
-from stockpilot.core.database import build_engine, build_session_factory, database_token_provider
 from stockpilot.core.logging import configure_logging
 from stockpilot.domain.agent_runs import AgentRunStatus, AgentRunTrigger
 from stockpilot.domain.coverage import CoveragePolicy
-from stockpilot.integrations.http import build_http_client
 from stockpilot.models import AgentRun
 from stockpilot.schemas.agent_runs import AgentRunRequest
 from stockpilot.schemas.coverage import NetworkFilters
@@ -116,32 +113,17 @@ def _run(settings: Settings, chat_model: Callable[[Settings], BaseChatModel]) ->
     except LlmNotConfiguredError as error:
         logger.error("daily_detection_failed", error=str(error))
         return 1
-    tokens = database_token_provider(settings)
-    engine = build_engine(settings, tokens)
-    checkpoints = CheckpointStore(settings.database_url, tokens)
-    try:
-        session_factory = build_session_factory(engine)
-        with build_http_client(settings) as http:
-            runs = AgentRunService(
-                session_factory,
-                build_tools(build_tool_context(settings, session_factory, http)),
-                checkpointer=checkpoints.saver,
-                clock=_now,
-                max_model_calls=settings.agent_max_model_calls,
-            )
-            detection = DailyDetection(
-                session_factory,
-                runs,
-                settings.coverage_policy(),
-                _now,
-                abandoned_after=timedelta(minutes=settings.agent_run_abandoned_after_minutes),
-            )
-            report = detection(
-                lambda: model, provider=settings.llm_provider, model_name=settings.llm_model
-            )
-    finally:
-        checkpoints.close()
-        engine.dispose()
+    with agent_runtime(settings) as runtime:
+        detection = DailyDetection(
+            runtime.session_factory,
+            runtime.runs,
+            settings.coverage_policy(),
+            _now,
+            abandoned_after=timedelta(minutes=settings.agent_run_abandoned_after_minutes),
+        )
+        report = detection(
+            lambda: model, provider=settings.llm_provider, model_name=settings.llm_model
+        )
     _log(report)
     return 1 if report.run is not None and report.run.status is AgentRunStatus.FAILED else 0
 

@@ -13,12 +13,12 @@ from typing import TYPE_CHECKING, Protocol
 
 import boto3
 import structlog
-from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import BackgroundTasks
 
 from stockpilot.core.config import Settings
 from stockpilot.domain.errors import ExternalServiceError
+from stockpilot.integrations.aws import client_config
 from stockpilot.schemas.agent_runs import AgentRunTask
 from stockpilot.services.agent_runs import AgentRunService, ModelFactory
 
@@ -82,14 +82,5 @@ def build_lambda_launcher(settings: Settings) -> LambdaRunLauncher | None:
     in the API process. Built once: creating the client reads the credentials."""
     if not settings.agent_function_name:
         return None
-    client = boto3.client(
-        "lambda",
-        region_name=settings.aws_region,
-        # The same limits as every other external API: a request never hangs.
-        config=Config(
-            connect_timeout=settings.http_connect_timeout_seconds,
-            read_timeout=settings.http_timeout_seconds,
-            retries={"mode": "standard", "total_max_attempts": settings.http_max_attempts},
-        ),
-    )
+    client = boto3.client("lambda", region_name=settings.aws_region, config=client_config(settings))
     return LambdaRunLauncher(client, settings.agent_function_name)

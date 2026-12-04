@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     llm_model: str = "gemini-3.5-flash-lite"
     # Only from .env or the environment. SecretStr keeps it out of logs and reprs.
     google_api_key: SecretStr | None = None
+    # On AWS: the Parameter Store SecureString that holds the key, read when a
+    # Lambda function starts. Used only when GOOGLE_API_KEY is empty.
+    google_api_key_parameter: str | None = None
     ollama_base_url: str = "http://localhost:11434"
     # 0: the same question gets the same answer as often as possible; evals rely on it.
     llm_temperature: float = Field(default=0, ge=0, le=2)

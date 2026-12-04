@@ -1562,6 +1562,18 @@ wheels = [
 ]
 
 [[package]]
+name = "mangum"
+version = "0.22.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/82/c8/1579c705908d02a4526a748e8d0f0419151d4498c59033840f5df3a14822/mangum-0.22.0.tar.gz", hash = "sha256:701936891aaed8ed66479b871c2bda87ba288fd01c7d5dd6ba6c8e9ba1c239d1", size = 118290, upload-time = "2026-08-22T12:54:48.396Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ca/a2/21ee5d457ae79a2587ff0d4652990670b7cac84ba0eaab6e6865a3bd2515/mangum-0.22.0-py3-none-any.whl", hash = "sha256:a0595e3cc7a8091b22d8b3997bab5b2ad6aae7a5e40865e19c2015f5c959a93b", size = 17143, upload-time = "2026-08-22T12:54:46.924Z" },
+]
+
+[[package]]
 name = "markdown-it-py"
 version = "4.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2868,6 +2880,7 @@ dependencies = [
     { name = "langchain-google-genai" },
     { name = "langchain-ollama" },
     { name = "langgraph-checkpoint-postgres" },
+    { name = "mangum" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic-settings" },
     { name = "sqlalchemy" },
@@ -2887,7 +2900,7 @@ dev = [
     { name = "respx" },
     { name = "ruff" },
     { name = "testcontainers" },
-    { name = "types-boto3", extra = ["lambda", "rds"] },
+    { name = "types-boto3", extra = ["lambda", "rds", "ssm"] },
     { name = "types-pyyaml" },
 ]
 
@@ -2903,6 +2916,7 @@ requires-dist = [
     { name = "langchain-google-genai", specifier = ">=3.2.0" },
     { name = "langchain-ollama", specifier = ">=1.2.0" },
     { name = "langgraph-checkpoint-postgres", specifier = ">=3.2.1" },
+    { name = "mangum", specifier = ">=0.22.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "sqlalchemy", specifier = ">=2.1.9" },
@@ -2922,7 +2936,7 @@ dev = [
     { name = "respx", specifier = ">=0.23.1" },
     { name = "ruff", specifier = ">=0.17.6" },
     { name = "testcontainers", extras = ["postgres"], specifier = ">=4.15.0" },
-    { name = "types-boto3", extras = ["lambda", "rds"], specifier = ">=1.44.18" },
+    { name = "types-boto3", extras = ["lambda", "rds", "ssm"], specifier = ">=1.44.18" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261122" },
 ]
 
@@ -3005,6 +3019,9 @@ lambda = [
 rds = [
     { name = "types-boto3-rds" },
 ]
+ssm = [
+    { name = "types-boto3-ssm" },
+]
 
 [[package]]
 name = "types-boto3-lambda"
@@ -3022,6 +3039,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/a5/5b/8d732b91909788d71fc14548136b864101e8ab86a244edc16138f4adfaa9/types_boto3_rds-1.44.18.tar.gz", hash = "sha256:0b97953d26bd9b3e4f32d8f2aed30189112b176cd95761c7910733aa54633719", size = 99557, upload-time = "2026-12-03T18:32:54.23Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/1c/59/4d03f36a1a8bb27f2fb1b224b1c4eda5c46a48395752270f0c0e1edf623d/types_boto3_rds-1.44.18-py3-none-any.whl", hash = "sha256:d93211385d5f759710fb311ce135f653abd57f4a29342e5d9b17c52f8aecb7e2", size = 107211, upload-time = "2026-12-03T18:32:52.917Z" },
+]
+
+[[package]]
+name = "types-boto3-ssm"
+version = "1.44.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d9/18/9783ac6adeafa3742f905676f35b19b7f1f4ade9b258a3793953c7b7b870/types_boto3_ssm-1.44.3.tar.gz", hash = "sha256:43a798928a3c1ac2ba3f4dcf57eed2ad76eabb3b9ee3b7d2d1c349b238906391", size = 99095, upload-time = "2026-11-13T22:19:22.731Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/17/08/8eab2c64bb0c8e78c5b697d24e051230b6640e1340ca12443f2befa2df48/types_boto3_ssm-1.44.3-py3-none-any.whl", hash = "sha256:94ed5ceee3becbccd8ece7845e877a637a5c909e146cf8f67e1dd273c054b807", size = 100830, upload-time = "2026-11-13T22:19:20.382Z" },
 ]
 
 [[package]]

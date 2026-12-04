@@ -30,8 +30,42 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable
 
+# --- Lambda: the same code on AWS's Python 3.12 base image (docker build --target lambda) ---
+# The base brings the Lambda runtime client, and an emulator to invoke the
+# image locally. Its Python lives elsewhere than python:3.12-slim's, so the
+# virtualenv above cannot be copied: the locked packages are installed into
+# the function's directory instead. Built before the last stage, so that
+# `docker compose build` still builds the runtime image below.
+FROM public.ecr.aws/lambda/python:3.12 AS lambda
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never
+
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.9,source=/uv,target=/bin/uv \
+    --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    uv export --locked --no-dev --no-emit-project --no-hashes --output-file /tmp/requirements.txt \
+    && uv pip install --python /var/lang/bin/python3.12 --requirement /tmp/requirements.txt \
+       --target "${LAMBDA_TASK_ROOT}" \
+    && rm /tmp/requirements.txt
+
+# The package as plain files, and what the migrations and the seed read.
+COPY src/stockpilot ${LAMBDA_TASK_ROOT}/stockpilot
+COPY alembic.ini pyproject.toml ${LAMBDA_TASK_ROOT}/
+COPY migrations ${LAMBDA_TASK_ROOT}/migrations
+COPY scripts ${LAMBDA_TASK_ROOT}/scripts
+# Compiled now: the function's directory is read-only, and compiling on every
+# cold start would slow it down.
+RUN python -m compileall -q ${LAMBDA_TASK_ROOT}/stockpilot ${LAMBDA_TASK_ROOT}/migrations \
+    ${LAMBDA_TASK_ROOT}/scripts
+
+# Each function names its own handler; the API's is the default.
+CMD ["stockpilot.lambda_handlers.api"]
+
 # --- Runtime: the virtualenv and what the commands read, without uv or sources ---
-FROM python:3.12-slim
+FROM python:3.12-slim AS runtime
 
 # Not root: a process that is broken into cannot change the image's files.
 RUN useradd --create-home --uid 10001 stockpilot
