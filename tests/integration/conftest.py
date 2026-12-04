@@ -25,8 +25,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture(scope="session")
 def postgres_url() -> Iterator[str]:
-    # Same major version as docker-compose.yml and Cloud SQL.
-    with PostgresContainer("postgres:16-alpine", driver="psycopg") as postgres:
+    # Same major version as docker-compose.yml and Aurora (express configuration runs 17).
+    with PostgresContainer("postgres:17-alpine", driver="psycopg") as postgres:
         yield postgres.get_connection_url()
 
 

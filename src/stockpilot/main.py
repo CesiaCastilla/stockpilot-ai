@@ -19,7 +19,11 @@ from stockpilot.api.routes import (
     units,
 )
 from stockpilot.core.config import Settings, get_settings
-from stockpilot.core.database import build_engine, build_session_factory
+from stockpilot.core.database import (
+    build_engine,
+    build_session_factory,
+    database_token_provider,
+)
 from stockpilot.core.logging import configure_logging
 from stockpilot.integrations.http import build_http_client
 
@@ -31,12 +35,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        engine = build_engine(settings)
+        tokens = database_token_provider(settings)
+        engine = build_engine(settings, tokens)
         app.state.session_factory = build_session_factory(engine)
         # One HTTP client and one set of tools for the whole app: the caches and
         # the failure cooldown of each external API are shared by every run.
         # Paused agent runs live here. It connects on first use, not at startup.
-        app.state.checkpoints = CheckpointStore(settings.database_url)
+        app.state.checkpoints = CheckpointStore(settings.database_url, tokens)
         with build_http_client(settings) as http:
             context = build_tool_context(settings, app.state.session_factory, http)
             app.state.agent_tools = build_tools(context)

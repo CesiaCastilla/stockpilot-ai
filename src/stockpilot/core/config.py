@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://stockpilot:stockpilot@localhost:5432/stockpilot"
     # Seconds to wait for PostgreSQL before giving up, so /health never hangs.
     database_connect_timeout: int = 3
+    # On AWS, Aurora takes no password: each connection signs a token with the
+    # caller's AWS credentials. DATABASE_URL then has a user but no password.
+    database_iam_auth: bool = False
+    # Lambda sets AWS_REGION itself; elsewhere, None leaves it to boto3.
+    aws_region: str | None = None
 
     # Coverage and aging thresholds, in days.
     sales_window_days: PositiveInt = 60

@@ -507,3 +507,22 @@ In progress.
 - The design said PostgreSQL 16; express configuration runs 17, so CI will test both.
 
 **Decision recorded:** the author chose serverless over a single EC2 instance with Docker Compose, only Terraform (no CloudFormation or SAM), access to the API only with her AWS identity, and taking everything down before the free plan ends on 2027-06-01.
+
+### IAM authentication for Aurora and PostgreSQL 17
+
+**Delegated:** connecting with IAM tokens instead of a password (a token signed for every new connection of SQLAlchemy, of the checkpointer's pool and of the migrations), its settings, a test guard that keeps the real AWS identity out of the tests, and the move to PostgreSQL 17.
+
+**Validated by:**
+- Unit tests for the connection parameters and for a token signed offline with made-up credentials, with the network blocked.
+- Integration tests against a real PostgreSQL with a URL without password and a fake provider that hands out the container's password as the token: the engine, the checkpointer and the migrations connect, the same URL without tokens is refused, and a connection reused from the pool asks for no new token.
+- 5 manual mutations (each consumer without tokens, a weaker TLS default, no user check), all caught.
+- The whole suite on PostgreSQL 17: 1,115 tests, 100% coverage.
+- A token signed with the author's `aws login`, without printing it and without connecting to any database.
+
+**Corrected:**
+- The first integration tests passed for the wrong reason: `URL.set(password=None)` keeps the password, because None means "unchanged", so the URL still had it. The test that expects a refusal caught it; the URL is now built anew and the test asserts it has no password.
+- The spike's fix for TLS was the system's CA file, whose path depends on the image's operating system; certifi's bundle has Amazon's CA everywhere.
+- `aws login` credentials need `botocore[crt]`; it went to the dev dependencies, since Lambda uses its role.
+- Ruff 0.17 formats Python blocks in Markdown and rejected a snippet in the agent tool runbook (its trailing comma made a tuple): CI would have failed on it. The snippet is now the real list.
+
+**Decision recorded:** the author chose PostgreSQL 17 everywhere (Docker Compose, tests and AWS) over testing 16 and 17 in CI, since express configuration does not let you choose the version.

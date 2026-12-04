@@ -19,7 +19,7 @@ from stockpilot.agents.checkpoints import CheckpointStore
 from stockpilot.agents.llm import LlmNotConfiguredError, build_chat_model
 from stockpilot.agents.tools import build_tool_context, build_tools
 from stockpilot.core.config import Settings, get_settings
-from stockpilot.core.database import build_engine, build_session_factory
+from stockpilot.core.database import build_engine, build_session_factory, database_token_provider
 from stockpilot.core.logging import configure_logging
 from stockpilot.domain.agent_runs import AgentRunStatus, AgentRunTrigger
 from stockpilot.domain.coverage import CoveragePolicy
@@ -116,8 +116,9 @@ def _run(settings: Settings, chat_model: Callable[[Settings], BaseChatModel]) ->
     except LlmNotConfiguredError as error:
         logger.error("daily_detection_failed", error=str(error))
         return 1
-    engine = build_engine(settings)
-    checkpoints = CheckpointStore(settings.database_url)
+    tokens = database_token_provider(settings)
+    engine = build_engine(settings, tokens)
+    checkpoints = CheckpointStore(settings.database_url, tokens)
     try:
         session_factory = build_session_factory(engine)
         with build_http_client(settings) as http:

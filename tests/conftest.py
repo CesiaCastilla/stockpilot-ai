@@ -52,3 +52,18 @@ def _no_real_ai_model(
     monkeypatch.setenv("LLM_PROVIDER", "google_genai")
     monkeypatch.setenv("GOOGLE_API_KEY", "")
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_real_aws_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests sign with made-up AWS credentials, never with the login of whoever
+    runs them, and connect with a password unless a test asks for tokens."""
+    for name in os.environ:
+        if name.upper().startswith("AWS_"):
+            monkeypatch.delenv(name)
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    # No profile, login or SSO cache from the home directory.
+    monkeypatch.setenv("AWS_CONFIG_FILE", os.devnull)
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", os.devnull)
+    monkeypatch.setenv("DATABASE_IAM_AUTH", "false")

@@ -29,7 +29,7 @@ Leelo con las herramientas de Claude Docs antes de planificar una fase nueva. Si
 
 - Python 3.12, uv con `pyproject.toml`
 - FastAPI + Uvicorn, Pydantic v2, pydantic-settings
-- PostgreSQL 16, SQLAlchemy 2.0 (modelos tipados con `Mapped`), Alembic
+- PostgreSQL 17, SQLAlchemy 2.0 (modelos tipados con `Mapped`), Alembic
 - LangGraph sobre LangChain, con checkpointer de PostgreSQL
 - Modelo de IA: Gemini (capa gratuita de Google AI Studio) como principal y Ollama como alternativa local. Se elige con `LLM_PROVIDER` y `LLM_MODEL`; una sola función crea el modelo con `init_chat_model`.
 - httpx + tenacity para clientes externos
@@ -86,7 +86,7 @@ uv sync                                   # instalar dependencias
 uv run pre-commit install                 # chequeos antes de cada commit (Ruff, mypy, tests unitarios, archivos)
 docker compose run --build --rm api python scripts/seed.py  # en contenedores: base, migraciones y seed (primero)
 docker compose up -d                      # API y scheduler (al arrancar, el scheduler sincroniza coordenadas)
-docker compose up -d db                   # solo PostgreSQL 16, para correr la app con uv
+docker compose up -d db                   # solo PostgreSQL 17, para correr la app con uv
 docker compose --profile n8n up -d        # además n8n en :5678 (workflow en n8n/daily_detection.json)
 docker compose exec n8n n8n import:workflow --input=/workflows/daily_detection.json  # importar el workflow (queda inactivo)
 uv run alembic upgrade head               # aplicar migraciones
