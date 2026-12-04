@@ -53,4 +53,7 @@ class AgentRun(TimestampMixin, Base):
     # What the run cost, in the unit the provider's quota is measured in.
     input_tokens: Mapped[int] = mapped_column(default=0)
     output_tokens: Mapped[int] = mapped_column(default=0)
+    # When the agent began to work on it, set once: Lambda may deliver the same
+    # task twice, and only the delivery that sets it runs the agent.
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

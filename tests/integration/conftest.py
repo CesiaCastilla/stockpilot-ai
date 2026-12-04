@@ -13,7 +13,7 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 from testcontainers.community.postgres import PostgresContainer
 
-from stockpilot.api.dependencies import get_agent_run_service, get_chat_model
+from stockpilot.api.dependencies import get_agent_run_service, get_chat_model, get_model_factory
 from stockpilot.core.config import Settings
 from stockpilot.core.database import get_session
 from stockpilot.main import create_app
@@ -92,6 +92,7 @@ def api_client(
     app = create_app(Settings(database_url=postgres_url))
     app.dependency_overrides[get_session] = lambda: db_session
     app.dependency_overrides[get_chat_model] = lambda: scripted(says("Nothing to move."))
+    app.dependency_overrides[get_model_factory] = lambda: lambda: scripted(says("Nothing to move."))
     checkpointer = InMemorySaver()
     app.dependency_overrides[get_agent_run_service] = lambda: AgentRunService(
         session_factory,

@@ -2887,7 +2887,7 @@ dev = [
     { name = "respx" },
     { name = "ruff" },
     { name = "testcontainers" },
-    { name = "types-boto3", extra = ["rds"] },
+    { name = "types-boto3", extra = ["lambda", "rds"] },
     { name = "types-pyyaml" },
 ]
 
@@ -2922,7 +2922,7 @@ dev = [
     { name = "respx", specifier = ">=0.23.1" },
     { name = "ruff", specifier = ">=0.17.6" },
     { name = "testcontainers", extras = ["postgres"], specifier = ">=4.15.0" },
-    { name = "types-boto3", extras = ["rds"], specifier = ">=1.44.18" },
+    { name = "types-boto3", extras = ["lambda", "rds"], specifier = ">=1.44.18" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261122" },
 ]
 
@@ -2999,8 +2999,20 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+lambda = [
+    { name = "types-boto3-lambda" },
+]
 rds = [
     { name = "types-boto3-rds" },
+]
+
+[[package]]
+name = "types-boto3-lambda"
+version = "1.44.7"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/fd/54d1838805930da3dd8281b3dcd0174d6e942794fda00994a5c6ef184ea7/types_boto3_lambda-1.44.7.tar.gz", hash = "sha256:a725138872a0606ab52d0380dc526361019daff1d738b88c092b837368d23be3", size = 54280, upload-time = "2026-11-20T00:01:41.262Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4e/a5/ae971ad222c411c2c248c8cf2215e63c3ee023668db64492474cdcc2b269/types_boto3_lambda-1.44.7-py3-none-any.whl", hash = "sha256:c1b6ebc5ecd9fcb2555e0d7e9cbd561bd0f0ee25947a9e00fbc2665751e2f933", size = 62813, upload-time = "2026-11-20T00:01:39.7Z" },
 ]
 
 [[package]]

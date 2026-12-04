@@ -85,7 +85,7 @@ dev = [
     "respx>=0.23.1",
     "ruff>=0.17.6",
     "testcontainers[postgres]>=4.15.0",
-    "types-boto3[rds]>=1.44.18",
+    "types-boto3[lambda,rds]>=1.44.18",
     "types-pyyaml>=6.0.12.20261122",
 ]
 

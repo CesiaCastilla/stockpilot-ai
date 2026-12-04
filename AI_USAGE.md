@@ -526,3 +526,23 @@ In progress.
 - Ruff 0.17 formats Python blocks in Markdown and rejected a snippet in the agent tool runbook (its trailing comma made a tuple): CI would have failed on it. The snippet is now the real list.
 
 **Decision recorded:** the author chose PostgreSQL 17 everywhere (Docker Compose, tests and AWS) over testing 16 and 17 in CI, since express configuration does not let you choose the version.
+
+### Launching agent runs in Lambda
+
+**Delegated:** a run launcher chosen with a FastAPI dependency (FastAPI's background tasks locally, an asynchronous invocation of the agent's Lambda function on AWS), the task the API hands over, a claim so a run is executed only once, the migration that adds `started_at`, and what happens when a launch fails.
+
+**Validated by:**
+- Unit tests for the Lambda launcher with botocore's Stubber, which checks the exact request (function, `Event` invocation, JSON task) without calling AWS: Lambda errors, an answer other than queued, Lambda out of reach, and the client's timeouts and retries.
+- Integration tests against PostgreSQL: the same task delivered twice runs the agent once; a run that failed to launch is never executed if its task arrives anyway; a run the agent already started is not failed.
+- API tests: starting and deciding hand the right task to the launcher; a start that cannot be launched answers 502 with the run failed; a decision whose resume cannot be launched is kept, with the error logged.
+- 8 manual mutations (the claim, the launch failures, a synchronous invocation, the launcher chosen), all caught.
+- The Docker image built, with the Lambda launcher created inside it.
+- The whole suite: 1,140 tests, 100% coverage.
+
+**Corrected:**
+- The first design forgot that Lambda may deliver an asynchronous event more than once, which would run the agent twice on the same run; the claim is one UPDATE, so PostgreSQL settles two deliveries at the same time.
+- A failed launch could have been marked failed after Lambda had queued it anyway (a lost response); only a run nobody started is failed, and the agent never starts a failed one.
+- The test that covered the real run service dependency did so by accident, until checking the model first made it stop reaching it; a test now covers it on purpose.
+- Two mistakes in the new tests: a rejection without its required reason, and type stubs that do not declare botocore's `Config` attributes.
+
+**Decision recorded:** after a decision, a resume that cannot be launched does not fail the request, since the decision is already saved; the run stays waiting without replacements, as the runbook explains.

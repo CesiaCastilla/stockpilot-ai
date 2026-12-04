@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     # by a process that stopped. One round of 10 model calls, each up to 60 s and
     # 3 attempts, takes at most 30 minutes: twice that and more is not slow, it is gone.
     agent_run_abandoned_after_minutes: PositiveInt = 120
+    # Name or ARN of the Lambda function that runs the agent. Empty: the API
+    # process runs it after answering, as locally.
+    agent_function_name: str | None = None
 
     # When the scheduler runs each job, in the network's time zone. The location
     # sync goes first, so dealers added during the day have coordinates by then.

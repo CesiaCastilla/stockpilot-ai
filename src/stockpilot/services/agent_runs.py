@@ -18,7 +18,7 @@ from stockpilot.domain.transfers import TransferOrderStatus
 from stockpilot.models import AgentRun
 from stockpilot.repositories.agent_runs import AgentRunRepository
 from stockpilot.repositories.transfer_orders import TransferOrderRepository
-from stockpilot.schemas.agent_runs import AgentRunRequest
+from stockpilot.schemas.agent_runs import AgentRunRequest, AgentRunTask
 from stockpilot.schemas.transfers import TransferProposal
 from stockpilot.services.transfers import TransferService
 
@@ -79,10 +79,26 @@ class AgentRunService:
             session.commit()
             return run
 
+    def perform(self, task: AgentRunTask, model: ModelFactory) -> AgentRun | None:
+        """Do what a launcher handed over, in the API process or in Lambda."""
+        if task.action == "execute":
+            return self.execute(task.run_id, model)
+        return self.resume_if_decided(task.run_id, model)
+
     def execute(self, run_id: int, model: ModelFactory) -> AgentRun:
         """Run the agent until it ends or pauses for people to decide. Never raises:
-        a failure is a failed run, so a background task always leaves a record."""
+        a failure is a failed run, so a background task always leaves a record.
+
+        Only once per run: a second delivery of the same task, or one for a run
+        that failed to launch, leaves the run as it is.
+        """
         run = self.get(run_id)
+        with self._session_factory() as session:
+            claimed = AgentRunRepository(session).claim_start(run_id, self._clock())
+            session.commit()
+        if not claimed:
+            logger.warning("agent_run_already_started", agent_run_id=run_id, status=run.status)
+            return self.get(run_id)
         request = AgentRunRequest.model_validate(run.request)
         logger.info("agent_run_started", agent_run_id=run_id, request=run.request)
         return self._advance(run_id, request, model, initial_state(task(request)))
@@ -113,6 +129,24 @@ class AgentRunService:
             request = AgentRunRequest.model_validate(run.request)
         logger.info("agent_run_resumed", agent_run_id=run_id)
         return self._advance(run_id, request, model, Command(resume=decisions))
+
+    def fail_unlaunched(self, run_id: int, reason: str) -> AgentRun | None:
+        """Mark as failed a run whose launch failed, unless the agent started it
+        anyway: a launch can fail after Lambda queued it, on a lost response."""
+        with self._session_factory() as session:
+            run = AgentRunRepository(session).get_for_update(run_id)
+            if (
+                run is None
+                or run.status is not AgentRunStatus.RUNNING
+                or run.started_at is not None
+            ):
+                return None
+            run.status = AgentRunStatus.FAILED
+            run.error = f"Not launched: {reason}"[:MAX_ERROR_LENGTH]
+            run.finished_at = self._clock()
+            session.commit()
+        logger.error("agent_run_not_launched", agent_run_id=run_id, reason=reason)
+        return run
 
     def get(self, run_id: int) -> AgentRun:
         with self._session_factory() as session:

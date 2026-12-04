@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,6 +20,16 @@ class AgentRunRequest(BaseModel):
     max_proposals: int = Field(
         default=5, ge=1, le=MAX_PROPOSALS_PER_RUN, description="At most this many transfers"
     )
+
+
+class AgentRunTask(BaseModel):
+    """What to do with a run, wherever it is done: in the API process or in the
+    agent's Lambda function, which receives it as the event of an invocation."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    action: Literal["execute", "resume"]
+    run_id: DatabaseId
 
 
 class AgentRunRead(BaseModel):

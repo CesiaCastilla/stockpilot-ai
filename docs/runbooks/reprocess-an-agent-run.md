@@ -35,6 +35,8 @@ The last decision resumes the run by itself (log `agent_run_resumed`). For each 
 
 **Check:** the run goes back to `running` and then ends `completed`, or `waiting` again for its replacements.
 
+On AWS the decision hands the resume to the agent's Lambda function (log `agent_run_launched`). If that fails (log `agent_run_resume_not_launched`, with the reason), the decision stands but the run stays `waiting` with nothing pending, and no replacement will come. Fix the cause, usually the API role's permission to invoke the function, then start a new run with the same request, as in [4](#4-a-failed-run).
+
 ## 3. A run that stays running
 
 A run takes seconds to a few minutes. One still `running` long after it started or resumed was left by a process that stopped, for example a container restarted in the middle.
@@ -53,7 +55,7 @@ Do not mark it failed in the database by hand: the detection also copies what th
 
 ## 4. A failed run
 
-1. Fix the cause in `error`. For the AI model (missing key, used-up quota), see [An external API is down](external-api-down.md#the-ai-model).
+1. Fix the cause in `error`. For the AI model (missing key, used-up quota), see [An external API is down](external-api-down.md#the-ai-model). An error that starts with `Not launched:` means that, on AWS, the API could not hand the run to the agent's Lambda function: the API answered 502 and the agent never ran.
 2. Decide any orders it created before failing, as in [2](#2-a-waiting-run). They stay pending and valid, but deciding them resumes nothing.
 3. Start a new run with the same request, copied from its `request` field:
 

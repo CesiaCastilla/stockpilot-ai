@@ -6,9 +6,11 @@ Only the model is fake: a script of answers, like a real model would give them.
 from collections.abc import Callable, Collection, Iterator
 from datetime import UTC, datetime, timedelta
 from itertools import count
-from typing import Any
+from typing import Any, cast
+from unittest.mock import Mock
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.messages import AIMessage, BaseMessage
@@ -16,22 +18,30 @@ from langchain_core.outputs import ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from structlog.testing import capture_logs
 
 from stockpilot.agents.checkpoints import CheckpointStore
 from stockpilot.agents.graph import SUBMIT
+from stockpilot.agents.launchers import LambdaRunLauncher, RunLauncher
 from stockpilot.agents.llm import LlmNotConfiguredError
 from stockpilot.agents.tools import ToolContext, build_tools
-from stockpilot.api.dependencies import get_agent_run_service, get_chat_model, get_model_factory
+from stockpilot.api.dependencies import (
+    get_agent_run_service,
+    get_chat_model,
+    get_model_factory,
+    get_run_launcher,
+)
 from stockpilot.core.config import Settings
 from stockpilot.core.database import get_session
 from stockpilot.domain.agent_runs import AgentRunStatus, AgentRunTrigger
 from stockpilot.domain.delivery import Holiday
+from stockpilot.domain.errors import ExternalServiceError
 from stockpilot.domain.exchange_rate import ExchangeRate
 from stockpilot.domain.unit_status import UnitStatus
 from stockpilot.domain.vin_info import VehicleInfo
 from stockpilot.main import create_app
 from stockpilot.models import AgentRun, Dealer, Sale, Trim, Unit, VehicleModel
-from stockpilot.schemas.agent_runs import AgentRunRequest
+from stockpilot.schemas.agent_runs import AgentRunRequest, AgentRunTask
 from stockpilot.schemas.transfers import TransferProposal
 from stockpilot.services.agent_runs import AgentRunService
 from stockpilot.services.transfers import TransferService
@@ -359,6 +369,15 @@ def test_without_a_model_configured_no_run_is_created(
     assert db_session.scalar(select(func.count()).select_from(AgentRun)) == 0
 
 
+@pytest.mark.usefixtures("migrated_engine")
+def test_the_app_builds_its_own_run_service(postgres_url: str) -> None:
+    # Nothing overridden: the service comes from the app's own engine and checkpointer.
+    with TestClient(create_app(Settings(database_url=postgres_url))) as client:
+        response = client.get("/api/v1/agent/runs/999999")
+
+    assert response.status_code == 404
+
+
 # --- Reading runs -------------------------------------------------------------
 
 
@@ -523,6 +542,7 @@ def test_a_paused_run_survives_a_restart(
         app.dependency_overrides[get_agent_run_service] = lambda: service
         if model is not None:
             app.dependency_overrides[get_chat_model] = lambda: model
+            app.dependency_overrides[get_model_factory] = lambda: lambda: model
         return TestClient(app)
 
     before = CheckpointStore(postgres_url)
@@ -595,3 +615,103 @@ def test_a_run_resumes_when_its_own_orders_are_decided(
     # The other run's pending order does not hold this one back.
     assert _run(client, first_run)["status"] == "completed"
     assert _run(client, other_run)["status"] == "waiting"
+
+
+# --- Launching runs elsewhere (the agent's Lambda function on AWS) ------------
+
+
+class RecordingLauncher:
+    """Takes the tasks and runs nothing, like a queue nobody reads yet."""
+
+    def __init__(self, error: ExternalServiceError | None = None) -> None:
+        self.tasks: list[AgentRunTask] = []
+        self.error = error
+
+    def launch(self, task: AgentRunTask) -> None:
+        if self.error is not None:
+            raise self.error
+        self.tasks.append(task)
+
+
+def _launch_with(client: TestClient, launcher: RunLauncher) -> None:
+    cast(FastAPI, client.app).dependency_overrides[get_run_launcher] = lambda: launcher
+
+
+LAMBDA_DOWN = ExternalServiceError("AWS Lambda", "AccessDeniedException")
+
+
+def test_starting_hands_the_run_to_the_launcher(client: TestClient, model: Model) -> None:
+    launcher = RecordingLauncher()
+    _launch_with(client, launcher)
+    model.current = scripted(says("never asked: nothing runs it"))
+
+    started = _start(client)
+
+    assert launcher.tasks == [AgentRunTask(action="execute", run_id=started["id"])]
+    run = _run(client, started["id"])
+    assert (run["status"], run["model_calls"]) == ("running", 0)
+
+
+def test_a_run_that_cannot_be_launched_is_failed_at_once(client: TestClient) -> None:
+    _launch_with(client, RecordingLauncher(LAMBDA_DOWN))
+
+    response = client.post("/api/v1/agent/runs", json={})
+
+    assert response.status_code == 502
+    assert "AWS Lambda" in response.json()["detail"]
+    [run] = client.get("/api/v1/agent/runs").json()["items"]
+    assert run["status"] == "failed"
+    assert run["error"] == "Not launched: AccessDeniedException"
+    assert run["finished_at"] is not None
+
+
+def test_a_decision_hands_the_resume_to_the_launcher(
+    client: TestClient, world: World, model: Model
+) -> None:
+    model.current = scripted(calls((SUBMIT, {"proposals": [world.proposal()]})))
+    run_id = _start(client)["id"]  # run here, until it waits for people
+    [order] = _pending(client)
+    launcher = RecordingLauncher()
+    _launch_with(client, launcher)
+
+    client.post(f"/api/v1/transfer-orders/{order['id']}/approve")
+
+    assert launcher.tasks == [AgentRunTask(action="resume", run_id=run_id)]
+    assert _run(client, run_id)["status"] == "waiting"  # until the task arrives
+
+
+def test_a_decision_is_kept_when_the_resume_cannot_be_launched(
+    client: TestClient, world: World, model: Model
+) -> None:
+    model.current = scripted(calls((SUBMIT, {"proposals": [world.proposal()]})))
+    run_id = _start(client)["id"]
+    [order] = _pending(client)
+    _launch_with(client, RecordingLauncher(LAMBDA_DOWN))
+
+    with capture_logs() as logs:
+        response = client.post(
+            f"/api/v1/transfer-orders/{order['id']}/reject", json={"reason": "Vendida"}
+        )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "rejected"
+    assert _run(client, run_id)["status"] == "waiting"
+    [failure] = [log for log in logs if log["event"] == "agent_run_resume_not_launched"]
+    assert failure["agent_run_id"] == run_id
+    assert failure["reason"] == "AccessDeniedException"
+
+
+def test_the_app_uses_the_lambda_launcher_it_was_given(client: TestClient) -> None:
+    lambda_client = Mock()
+    lambda_client.invoke.return_value = {"StatusCode": 202}
+    # What create_app builds at startup when AGENT_FUNCTION_NAME is set.
+    client.app.state.lambda_launcher = LambdaRunLauncher(lambda_client, "stockpilot-agent")  # type: ignore[attr-defined]
+
+    started = _start(client)
+
+    lambda_client.invoke.assert_called_once_with(
+        FunctionName="stockpilot-agent",
+        InvocationType="Event",
+        Payload=f'{{"action":"execute","run_id":{started["id"]}}}'.encode(),
+    )
+    assert _run(client, started["id"])["status"] == "running"

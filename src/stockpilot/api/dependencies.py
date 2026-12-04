@@ -3,10 +3,11 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import BackgroundTasks, Depends, Request
 from langchain_core.language_models import BaseChatModel
 from sqlalchemy.orm import Session
 
+from stockpilot.agents.launchers import BackgroundRunLauncher, RunLauncher
 from stockpilot.agents.llm import build_chat_model
 from stockpilot.core.config import Settings
 from stockpilot.core.database import get_session
@@ -109,3 +110,18 @@ def get_agent_run_service(request: Request, settings: SettingsDep) -> AgentRunSe
 
 
 AgentRunServiceDep = Annotated[AgentRunService, Depends(get_agent_run_service)]
+
+
+def get_run_launcher(
+    request: Request,
+    background: BackgroundTasks,
+    service: AgentRunServiceDep,
+    model: ModelFactoryDep,
+) -> RunLauncher:
+    """The agent's Lambda function when the app has one (on AWS), otherwise
+    the API process itself, after the response."""
+    launcher: RunLauncher | None = request.app.state.lambda_launcher
+    return launcher or BackgroundRunLauncher(background, service, model)
+
+
+RunLauncherDep = Annotated[RunLauncher, Depends(get_run_launcher)]

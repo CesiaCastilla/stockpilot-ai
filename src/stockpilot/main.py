@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from stockpilot.agents.checkpoints import CheckpointStore
+from stockpilot.agents.launchers import build_lambda_launcher
 from stockpilot.agents.tools import build_tool_context, build_tools
 from stockpilot.api.errors import register_error_handlers
 from stockpilot.api.middleware import RequestLogMiddleware
@@ -42,6 +43,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # the failure cooldown of each external API are shared by every run.
         # Paused agent runs live here. It connects on first use, not at startup.
         app.state.checkpoints = CheckpointStore(settings.database_url, tokens)
+        # On AWS, runs go to the agent's Lambda function; locally, None.
+        app.state.lambda_launcher = build_lambda_launcher(settings)
         with build_http_client(settings) as http:
             context = build_tool_context(settings, app.state.session_factory, http)
             app.state.agent_tools = build_tools(context)
