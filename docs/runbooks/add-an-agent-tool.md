@@ -26,13 +26,17 @@ A tool is a thin wrapper over a service that is already tested: the agent never 
        with ctx.session_factory() as session:
            return YardService(session).describe(args.dealer_id, now=ctx.clock())
 
-   # In the list that build_tools returns:
-   _tool(
-       get_yard,
-       YardArgs,
-       "Capacity, stock and free places of a dealer's yard. Use it before proposing "
-       "several units to the same dealer.",
-   ),
+
+   # At the end of the list that build_tools returns:
+   return [
+       ...,
+       _tool(
+           get_yard,
+           YardArgs,
+           "Capacity, stock and free places of a dealer's yard. Use it before proposing "
+           "several units to the same dealer.",
+       ),
+   ]
    ```
 
    - The function name is the tool's name.
