@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Terraform: providers, state (it can hold resource details) and local values
+# such as the budget e-mail. .terraform.lock.hcl is committed on purpose.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars

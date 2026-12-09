@@ -105,6 +105,13 @@ docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -v ./docs
 docker build --target lambda -t stockpilot:lambda .   # imagen de las funciones Lambda (api, agent, task); en AWS se construye para arm64
 docker run --rm -p 9000:8080 -e DATABASE_URL=... stockpilot:lambda stockpilot.lambda_handlers.task  # una función con el emulador de Lambda; invocarla con:
 curl -s -X POST localhost:9000/2015-03-31/functions/function/invocations -d '{"task":"migrate"}'
+# AWS (us-east-2, con `aws login --profile stockpilot` y AWS_PROFILE=stockpilot). Antes de cada apply, revisar el plan con la autora.
+terraform -chdir=deploy/terraform/bootstrap apply     # una vez: bucket del estado y repositorio ECR (estado local, no borrarlo)
+docker run --privileged --rm tonistiigi/binfmt --install arm64  # emulación arm64 (se pierde al reiniciar)
+docker buildx build --platform linux/arm64 --target lambda --provenance=false --load -t stockpilot:lambda-arm64 .  # imagen para AWS; se sube a ECR con el commit como tag (el repositorio no deja pisar tags)
+terraform -chdir=deploy/terraform init -backend-config="bucket=$(terraform -chdir=deploy/terraform/bootstrap output -raw state_bucket)"
+terraform -chdir=deploy/terraform plan -out=main.tfplan  # necesita deploy/terraform/terraform.tfvars (image_tag y budget_email; fuera de Git)
+terraform -chdir=deploy/terraform apply main.tfplan
 uv run pytest --evals                     # evals del agente con el modelo real (solo con --evals, nunca en CI); reporte en tests/evals/reports/
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src tests scripts

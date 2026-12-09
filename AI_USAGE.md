@@ -565,3 +565,24 @@ In progress.
 - mypy asked for the patched modules to be imported directly, not through the module under test.
 
 **Decision recorded:** the Lambda image uses AWS's Python base image rather than the API's `python:3.12-slim`, for its runtime client and its local emulator, at the cost of installing the locked packages again. The seed never runs with `--reset` on AWS: wiping the data stays a deliberate, manual step.
+
+### Infrastructure with Terraform
+
+**Delegated:** the Terraform code in `deploy/terraform/`: a bootstrap configuration for the state bucket and the image repository, and the main one for Aurora Serverless v2 with express configuration, the three Lambda functions with one role each, the API's Function URL, the two schedules, the AI key's parameter, a monthly budget and the role GitHub Actions deploys with. Also building the arm64 image and pushing it to ECR.
+
+**Validated by:**
+- Reading AWS's documentation before writing: Lambda's maximum timeout (now 30 minutes, enough for an agent run's worst case), what a Function URL with `AWS_IAM` asks of a caller in the same account, and that the `aws` provider does not support express configuration yet (the cluster uses `awscc`).
+- `terraform fmt` and `terraform validate` on both configurations.
+- Every plan read with the author before its apply, applied from the saved plan file so nothing else could be created. The e-mail and the account number checked to appear in no output and no tracked file.
+- The arm64 image run under emulation before pushing: the three handlers load and psycopg uses its compiled build.
+- After the apply: PostgreSQL 17.9 (the version tests and Docker Compose use), IAM authentication on, the three functions active on arm64, and a second plan with no changes.
+
+**Corrected:**
+- Express configuration refuses to create an initial database, so the first apply failed at the cluster (nothing was left half-created: AWS rejected the request); the app now uses the `postgres` database.
+- `StorageEncrypted: false` looked like an unencrypted database; `StorageEncryptionType: sse-rds` shows Aurora's default encryption with AWS owned keys, which that field does not count.
+
+**Decision recorded:**
+- The AI key is put in Parameter Store from the shell, so it is never in Terraform's state.
+- Terraform sets only the functions' first image and ignores later ones, which CI deploys.
+- Terraform is never run from CI: infrastructure changes go through a person reading the plan.
+- The bucket and the repository can be destroyed with their contents, so `terraform destroy` works when the deployment is torn down.
