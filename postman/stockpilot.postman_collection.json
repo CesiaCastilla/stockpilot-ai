@@ -1,9 +1,54 @@
 {
   "info": {
     "name": "StockPilot API",
-    "description": "End-to-end checks of the StockPilot API, in order: each folder uses what the earlier ones created. Every run creates its own model, dealers and units, named with a run id, so it works on an empty or a seeded database; that data stays in the database.\n\nRun it with Newman: docker run --rm --network host -v ./postman:/etc/newman postman/newman:6.1.3-alpine run stockpilot.postman_collection.json",
+    "description": "End-to-end checks of the StockPilot API, in order: each folder uses what the earlier ones created. Every run creates its own model, dealers and units, named with a run id, so it works on an empty or a seeded database; that data stays in the database.\n\nRun it with Newman: docker run --rm --network host -v ./postman:/etc/newman postman/newman:6.1.3-alpine run stockpilot.postman_collection.json\n\nAgainst AWS, requests are signed with AWS Signature V4 (service \"lambda\") using the awsAccessKeyId, awsSecretAccessKey and awsSessionToken variables. Without them, nothing is signed, as for the API in Docker Compose.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": {
+    "type": "awsv4",
+    "awsv4": [
+      {
+        "key": "accessKey",
+        "value": "{{awsAccessKeyId}}",
+        "type": "string"
+      },
+      {
+        "key": "secretKey",
+        "value": "{{awsSecretAccessKey}}",
+        "type": "string"
+      },
+      {
+        "key": "sessionToken",
+        "value": "{{awsSessionToken}}",
+        "type": "string"
+      },
+      {
+        "key": "region",
+        "value": "us-east-2",
+        "type": "string"
+      },
+      {
+        "key": "service",
+        "value": "lambda",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Sign only when AWS credentials are given: the Function URL needs them,",
+          "// the API in Docker Compose does not.",
+          "if (!pm.variables.get('awsAccessKeyId')) {",
+          "    pm.request.authorizeUsing('noauth');",
+          "}"
+        ]
+      }
+    }
+  ],
   "item": [
     {
       "name": "1. Health",
