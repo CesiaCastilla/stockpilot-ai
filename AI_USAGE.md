@@ -586,3 +586,22 @@ In progress.
 - Terraform sets only the functions' first image and ignores later ones, which CI deploys.
 - Terraform is never run from CI: infrastructure changes go through a person reading the plan.
 - The bucket and the repository can be destroyed with their contents, so `terraform destroy` works when the deployment is torn down.
+
+### First deployment on AWS
+
+**Delegated:** running the first deployment (migrations and seed through the task function, the image updated in the three functions), checking it end to end, signing the Postman collection for AWS, and fixing what the deployment showed.
+
+**Validated by:**
+- The migrations and the seed run by the task function against Aurora, with IAM tokens.
+- The Postman collection signed with AWS Signature V4 against the Function URL: 44 requests and 72 assertions passed, and an unsigned request gets 403. Unsigned, it still passed against a local API, as CI runs it. A throwaway server that echoes headers showed that requests are signed only when credentials are given.
+- Aurora's capacity in CloudWatch: it went back to 0 ACU about 6 minutes after the last request, so no function leaves a connection open.
+- The scheduled jobs on two nights: the 02:00 sync failed while Georef was down (timeouts, retried and logged) and located the 30 dealers the next night; the 06:00 detection ran the agent with Gemini both days.
+- From the API: a run started with a signed request (202, then waiting with 3 orders, launched in the agent's function), and a run resumed in that function when its last order was rejected.
+- For the new validator rule: domain tests, Gherkin scenarios against PostgreSQL and an API test that replays what the real model did. Four mutations of the rule were all caught, one of them only after adding a scenario. The whole suite: 1,171 tests, 100% coverage.
+
+**Corrected:**
+- Every log line appeared twice in CloudWatch: Lambda's Python runtime puts its own handler on the root logger before loading the code. Logging setup now replaces it with ours.
+- After a person rejected five orders, the resumed run proposed the same five transfers again, although the prompt told it not to. A validator rule now refuses, within the same run, a transfer a person already rejected, and its message tells the model to propose another unit or none.
+- A suspected missing permission was not needed: reading the encrypted parameter works with `ssm:GetParameter` alone, since the AWS managed key for Parameter Store already lets the account use it through SSM.
+
+**Decision recorded:** the author chose to apply the new rule only within the run that proposes it again. A later run may propose the same transfer, since stock and coverage change, and a person may always create it through the API.

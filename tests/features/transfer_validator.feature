@@ -97,6 +97,27 @@ Feature: Transfer order validation
     When the agent proposes moving "8ZZZZZ12345670001" to "D002"
     Then a pending order from "D001" to "D002" is created
 
+  Scenario: An agent run does not propose again a transfer a person rejected
+    Given agent run 1 had an order to move "8ZZZZZ12345670001" to "D002" rejected
+    When agent run 1 proposes moving "8ZZZZZ12345670001" to "D002"
+    Then the proposal is rejected because of "not_rejected_in_run"
+
+  Scenario: A transfer still waiting in the run is only reported as proposed
+    Given agent run 1 has a pending order to move "8ZZZZZ12345670001" to "D002"
+    When agent run 1 proposes moving "8ZZZZZ12345670001" to "D002"
+    Then the proposal is rejected because of "not_already_proposed"
+
+  Scenario: Another agent run may propose it again
+    Given agent run 1 had an order to move "8ZZZZZ12345670001" to "D002" rejected
+    When agent run 2 proposes moving "8ZZZZZ12345670001" to "D002"
+    Then a pending order from "D001" to "D002" is created
+
+  Scenario: The same agent run may take the unit to another dealer
+    Given a dealer "D003" with room for 5 units
+    And agent run 1 had an order to move "8ZZZZZ12345670001" to "D002" rejected
+    When agent run 1 proposes moving "8ZZZZZ12345670001" to "D003"
+    Then a pending order from "D001" to "D003" is created
+
   Scenario: Every broken rule is reported at once
     Given unit "8ZZZZZ12345670001" is reserved
     And 2 units in stock at "D002"

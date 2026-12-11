@@ -7,9 +7,10 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from stockpilot.domain.agent_runs import AgentRunStatus, AgentRunTrigger
 from stockpilot.domain.transfers import InvalidTransferError, TransferOrderStatus
 from stockpilot.domain.unit_status import UnitStatus
-from stockpilot.models import Dealer, TransferOrder, Trim, Unit, VehicleModel
+from stockpilot.models import AgentRun, Dealer, TransferOrder, Trim, Unit, VehicleModel
 from stockpilot.schemas.transfers import TransferProposal
 from stockpilot.services.transfers import TransferService
 
@@ -26,6 +27,28 @@ def trim(db_session: Session) -> Trim:
     db_session.add(trim)
     db_session.flush()
     return trim
+
+
+@pytest.fixture
+def runs(db_session: Session) -> dict[int, AgentRun]:
+    """Agent runs by the number the scenario gives them, created when first named."""
+    return {}
+
+
+def _agent_run(session: Session, runs: dict[int, AgentRun], number: int) -> AgentRun:
+    if number not in runs:
+        runs[number] = AgentRun(
+            status=AgentRunStatus.RUNNING,
+            trigger=AgentRunTrigger.API,
+            request={},
+            llm_provider="google_genai",
+            llm_model="gemini",
+            tool_calls=[],
+            submissions=[],
+        )
+        session.add(runs[number])
+        session.flush()
+    return runs[number]
 
 
 def _dealer(session: Session, code: str) -> Dealer:
@@ -50,10 +73,12 @@ def _add_unit(session: Session, trim: Trim, vin: str, dealer: Dealer | None) -> 
     session.flush()
 
 
-def _propose(session: Session, vin: str, dealer_id: int) -> Outcome:
+def _propose(
+    session: Session, vin: str, dealer_id: int, agent_run_id: int | None = None
+) -> Outcome:
     proposal = TransferProposal(vin=vin, destination_dealer_id=dealer_id, reason="Shortage")
     try:
-        return TransferService(session).propose(proposal)
+        return TransferService(session).propose(proposal, agent_run_id=agent_run_id)
     except InvalidTransferError as error:
         return error
 
@@ -107,6 +132,45 @@ def existing_order(db_session: Session, status: str, vin: str, code: str) -> Non
     db_session.flush()
 
 
+def _order_in_run(
+    session: Session,
+    runs: dict[int, AgentRun],
+    number: int,
+    vin: str,
+    code: str,
+    status: TransferOrderStatus,
+) -> None:
+    unit = _unit(session, vin)
+    rejected = status is TransferOrderStatus.REJECTED
+    session.add(
+        TransferOrder(
+            unit=unit,
+            origin_dealer=unit.dealer,
+            destination_dealer=_dealer(session, code),
+            status=status,
+            reason="Shortage",
+            decided_at=datetime(2026, 8, 1, tzinfo=UTC) if rejected else None,
+            rejection_reason="No" if rejected else None,
+            agent_run_id=_agent_run(session, runs, number).id,
+        )
+    )
+    session.flush()
+
+
+@given(parsers.parse('agent run {number:d} had an order to move "{vin}" to "{code}" rejected'))
+def rejected_in_run(
+    db_session: Session, runs: dict[int, AgentRun], number: int, vin: str, code: str
+) -> None:
+    _order_in_run(db_session, runs, number, vin, code, TransferOrderStatus.REJECTED)
+
+
+@given(parsers.parse('agent run {number:d} has a pending order to move "{vin}" to "{code}"'))
+def pending_in_run(
+    db_session: Session, runs: dict[int, AgentRun], number: int, vin: str, code: str
+) -> None:
+    _order_in_run(db_session, runs, number, vin, code, TransferOrderStatus.PENDING)
+
+
 # --- When ---------------------------------------------------------------------
 
 
@@ -122,6 +186,17 @@ def propose_to_unknown_dealer(db_session: Session, vin: str) -> Outcome:
 @when(parsers.parse('the agent proposes moving "{vin}" to "{code}"'), target_fixture="outcome")
 def propose(db_session: Session, vin: str, code: str) -> Outcome:
     return _propose(db_session, vin, _dealer(db_session, code).id)
+
+
+@when(
+    parsers.parse('agent run {number:d} proposes moving "{vin}" to "{code}"'),
+    target_fixture="outcome",
+)
+def run_proposes(
+    db_session: Session, runs: dict[int, AgentRun], number: int, vin: str, code: str
+) -> Outcome:
+    run = _agent_run(db_session, runs, number)
+    return _propose(db_session, vin, _dealer(db_session, code).id, agent_run_id=run.id)
 
 
 # --- Then ---------------------------------------------------------------------

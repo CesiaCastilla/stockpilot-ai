@@ -496,6 +496,28 @@ def test_a_rejection_brings_a_replacement(client: TestClient, world: World, mode
     assert [s["vin"] for s in run["submissions"]] == [world.aged.vin, second.vin]
 
 
+def test_the_rejected_transfer_is_not_proposed_again_in_its_run(
+    client: TestClient, world: World, model: Model
+) -> None:
+    # What a real model did once: it proposed the rejected transfer again.
+    second = world.unit(world.other, age_days=120)
+    model.current = scripted(
+        calls((SUBMIT, {"proposals": [world.proposal()]})),
+        calls((SUBMIT, {"proposals": [world.proposal()]})),
+        calls((SUBMIT, {"proposals": [world.proposal(second.vin)]})),
+    )
+    run_id = _start(client, max_proposals=1)["id"]
+    [order] = _pending(client)
+
+    _reject(client, order["id"], "Propuesta sin distancias")
+
+    [replacement] = _pending(client)
+    assert replacement["vin"] == second.vin
+    run = _run(client, run_id)
+    assert run["submissions"][1]["violations"][0]["rule"] == "not_rejected_in_run"
+    assert "not_rejected_in_run" in str(model.current.received[2][-1].content)
+
+
 def test_deciding_an_order_of_a_failed_run_leaves_it_failed(
     client: TestClient, world: World, model: Model
 ) -> None:

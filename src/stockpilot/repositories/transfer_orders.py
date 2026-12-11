@@ -61,6 +61,15 @@ class TransferOrderRepository:
         )
         return self.session.scalar(pending) is not None
 
+    def was_rejected_in_run(self, unit_id: int, dealer_id: int, agent_run_id: int) -> bool:
+        rejected = select(TransferOrder.id).where(
+            TransferOrder.unit_id == unit_id,
+            TransferOrder.destination_dealer_id == dealer_id,
+            TransferOrder.agent_run_id == agent_run_id,
+            TransferOrder.status == TransferOrderStatus.REJECTED,
+        )
+        return self.session.scalar(rejected.limit(1)) is not None
+
     def count_pending_arrivals(self, dealer_id: int) -> int:
         query = select(func.count()).where(
             TransferOrder.destination_dealer_id == dealer_id,

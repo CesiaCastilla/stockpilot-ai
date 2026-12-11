@@ -15,7 +15,7 @@ FastAPI · PostgreSQL · LangGraph · Gemini · Docker · 1,099 tests in CI
 1. **Detect.** Every morning a job measures, for each dealer and trim, the days of coverage (stock over recent sales) and how long each unit has been in a yard (aging).
 2. **Analyze.** If a transfer can fix some shortage, an agent built with LangGraph looks for units to move with tools over tested services: shortages, movable units, distances, VIN decoding, stock value and delivery dates. It never writes SQL.
 3. **Propose.** The agent submits transfers as structured output. A validator checks each one: the unit exists, it can be moved and is not proposed already, and the destination exists and has room. A rejected proposal goes back to the model with the reasons, once.
-4. **Decide.** Valid proposals wait as pending orders, and the run pauses, saved in PostgreSQL. A person approves or rejects each order through the API. Only an approval moves the unit, after checking the rules again. When the last order is decided, the run resumes and may propose a replacement for a rejected one.
+4. **Decide.** Valid proposals wait as pending orders, and the run pauses, saved in PostgreSQL. A person approves or rejects each order through the API. Only an approval moves the unit, after checking the rules again. When the last order is decided, the run resumes and may propose a replacement for a rejected one, never the rejected transfer again.
 
 ```mermaid
 sequenceDiagram
@@ -117,7 +117,7 @@ The code is in layers under `src/stockpilot/`:
 
 Some decisions and why:
 
-- **What code can decide is not asked of the model.** Coverage, units needed and free places are computed in SQL and Python, because models get arithmetic wrong. When the evals showed the model proposing transfers to a full yard, that rule moved from the prompt into the tool.
+- **What code can decide is not asked of the model.** Coverage, units needed and free places are computed in SQL and Python, because models get arithmetic wrong. When the evals showed the model proposing transfers to a full yard, that rule moved from the prompt into the tool. When the deployed agent proposed again the transfers a person had just rejected, that rule moved from the prompt into the validator.
 - **One validator for everyone.** The agent's proposals and people's (`POST /api/v1/transfer-orders`) go through the same service. Approving runs the rules again: a unit can be sold in the meantime.
 - **Runs pause in the database.** LangGraph's PostgreSQL checkpointer keeps a run waiting for hours, across restarts, until people decide.
 - **External APIs never stop the work.** Every call has a timeout, retries and a cooldown, and each feature answers without its API. Without the exchange rate, for example, a value comes in dollars only.
