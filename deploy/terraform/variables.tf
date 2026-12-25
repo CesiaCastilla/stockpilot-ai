@@ -15,6 +15,19 @@ variable "github_repository" {
   default     = "CesiaCastilla/stockpilot-ai"
 }
 
+# GitHub puts these immutable ids in the OIDC subject of repositories created
+# after 2026-07-15, so a repository deleted and created again with the same
+# name does not get its access. Both are public: GET /repos/{owner}/{name}.
+variable "github_owner_id" {
+  type    = number
+  default = 114033611
+}
+
+variable "github_repository_id" {
+  type    = number
+  default = 1465500749
+}
+
 variable "monthly_budget_usd" {
   description = "Monthly cost, before credits, that the budget watches."
   type        = number

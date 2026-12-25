@@ -9,6 +9,15 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
+locals {
+  # owner@id/name@id, as in the token: repo:CesiaCastilla@114033611/stockpilot-ai@1465500749:...
+  github_subject_repo = format(
+    "%s@%d/%s@%d",
+    split("/", var.github_repository)[0], var.github_owner_id,
+    split("/", var.github_repository)[1], var.github_repository_id,
+  )
+}
+
 resource "aws_iam_role" "deploy" {
   name = "${local.name}-github-deploy"
   assume_role_policy = jsonencode({
@@ -20,7 +29,7 @@ resource "aws_iam_role" "deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub" = "repo:${local.github_subject_repo}:ref:refs/heads/main"
         }
       }
     }]
