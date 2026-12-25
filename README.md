@@ -156,12 +156,42 @@ docker compose exec n8n n8n import:workflow --input=/workflows/daily_detection.j
 
 Open n8n, create its local owner account, and run the workflow with **Execute workflow**. It is imported inactive: activate it only if the scheduler's detection is stopped, or both would start a run every morning.
 
+## Deployment on AWS
+
+The same code also runs serverless on AWS, in `us-east-2`, deployed from `main` by GitHub Actions. It costs about a dollar a month: USD 0.84 from December 1 to 25, 2026, before credits, including a test cluster.
+
+```mermaid
+flowchart LR
+    person([Commercial team]) -->|signed request| url[Function URL]
+    schedules([EventBridge Scheduler<br/>02:00, 06:00]) --> task
+    github([GitHub Actions]) -->|image| ecr[ECR]
+    subgraph lambda [Lambda, one arm64 image]
+        api[API]
+        agent[Agent run]
+        task[Jobs, migrations, seed]
+        api -.->|async| agent
+    end
+    url --> api
+    ecr -.-> lambda
+    ssm[Parameter Store:<br/>Gemini key] -.-> lambda
+    lambda --> db[(Aurora Serverless v2<br/>PostgreSQL 17)]
+    lambda <--> gemini[Gemini]
+```
+
+- **Nothing runs while nobody uses it.** Aurora scales to 0 ACU about 5 minutes after the last connection and wakes up in about 20 seconds, so every function closes its connections after each invocation. Without that, the database alone would cost about USD 44 a month.
+- **No passwords and no network to pay for.** The functions connect to Aurora with short-lived IAM tokens over TLS, from outside any VPC, so there is no NAT gateway. The Gemini key is in Parameter Store and never in Terraform's state.
+- **Only signed requests.** The API's Function URL checks AWS credentials (SigV4), and only the author's role and the deploy role may call it.
+- **Agent runs in their own function**, invoked asynchronously by the API, with up to 30 minutes. Lambda may deliver an invocation twice, so a run is claimed with one `UPDATE` and runs once.
+- **A person reads every infrastructure change.** Terraform ([`deploy/terraform`](deploy/terraform)) runs by hand. CI only deploys code: after it passes on `main`, [`deploy.yml`](.github/workflows/deploy.yml) builds the arm64 image natively, runs the migrations with it and only then updates the API, then checks `/health`. It reaches AWS through OIDC, with no AWS key stored in GitHub.
+
+How to deploy, call the API, roll back and take it down: [Deploy on AWS](docs/runbooks/deploy-on-aws.md).
+
 ## Testing
 
 | Level | What | Where it runs |
 |---|---|---|
-| Unit (391 tests) | VIN, unit states, coverage rules, the graph with a fake model, tools, scheduler | Before every commit and in CI |
-| Integration (708 tests) | Repositories, API, migrations and row locks against a real PostgreSQL (Testcontainers); external APIs mocked with respx; validator rules in Gherkin (pytest-bdd); hostile input generated from the OpenAPI | CI |
+| Unit (439 tests) | VIN, unit states, coverage rules, the graph with a fake model, tools, scheduler | Before every commit and in CI |
+| Integration (733 tests) | Repositories, API, migrations and row locks against a real PostgreSQL (Testcontainers); external APIs mocked with respx; validator rules in Gherkin (pytest-bdd); hostile input generated from the OpenAPI | CI |
 | API collection | [Postman](postman/stockpilot.postman_collection.json): 44 requests, 72 assertions, from creating a dealer to approving a transfer | CI, with Newman, against the Docker image |
 | Agent evals | 19 business scenarios with the real model | By hand: they use the AI quota |
 
@@ -192,7 +222,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy src tests scripts
 ```
 
-Before every commit, pre-commit runs Ruff, strict mypy, the unit tests and file checks, including one that blocks Google API keys. CI (GitHub Actions) runs them all, plus the integration tests with coverage, a build of the Docker image that must answer its health check, and the Postman collection against it.
+Before every commit, pre-commit runs Ruff, strict mypy, the unit tests and file checks, including one that blocks Google API keys. CI (GitHub Actions) runs them all, plus the integration tests with coverage, a build of the Docker image that must answer its health check, and the Postman collection against it. When CI passes on `main`, another workflow deploys to AWS.
 
 Every setting is an environment variable, listed with its default in [`.env.example`](.env.example).
 

@@ -126,6 +126,6 @@ Actualizá esta sección cuando cambien los comandos.
 2. API y negocio: CRUD, estados de la unidad y VIN, cobertura y aging, tests. **Hecha.**
 3. Integraciones: vPIC, Georef, DolarApi, feriados (ArgentinaDatos), con mocks. **Hecha.**
 4. Agente IA: grafo, herramientas, validador, aprobación humana, evals y job diario de detección. Hito: MVP. **Hecha.**
-5. Automatización y presentación: demás jobs, runbooks, README final, Postman + Newman, despliegue en AWS (extra). **En curso.**
+5. Automatización y presentación: demás jobs, runbooks, README final, Postman + Newman, despliegue en AWS (extra). **Hecha.**
 
 Actualizá este estado al cerrar cada fase.
