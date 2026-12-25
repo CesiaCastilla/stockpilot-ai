@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from stockpilot.agents.checkpoints import CheckpointStore
+from stockpilot.agents.launchers import build_lambda_launcher
 from stockpilot.agents.tools import build_tool_context, build_tools
 from stockpilot.api.errors import register_error_handlers
 from stockpilot.api.middleware import RequestLogMiddleware
@@ -19,7 +20,11 @@ from stockpilot.api.routes import (
     units,
 )
 from stockpilot.core.config import Settings, get_settings
-from stockpilot.core.database import build_engine, build_session_factory
+from stockpilot.core.database import (
+    build_engine,
+    build_session_factory,
+    database_token_provider,
+)
 from stockpilot.core.logging import configure_logging
 from stockpilot.integrations.http import build_http_client
 
@@ -31,12 +36,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        engine = build_engine(settings)
+        tokens = database_token_provider(settings)
+        engine = build_engine(settings, tokens)
         app.state.session_factory = build_session_factory(engine)
         # One HTTP client and one set of tools for the whole app: the caches and
         # the failure cooldown of each external API are shared by every run.
         # Paused agent runs live here. It connects on first use, not at startup.
-        app.state.checkpoints = CheckpointStore(settings.database_url)
+        app.state.checkpoints = CheckpointStore(settings.database_url, tokens)
+        # On AWS, runs go to the agent's Lambda function; locally, None.
+        app.state.lambda_launcher = build_lambda_launcher(settings)
         with build_http_client(settings) as http:
             context = build_tool_context(settings, app.state.session_factory, http)
             app.state.agent_tools = build_tools(context)

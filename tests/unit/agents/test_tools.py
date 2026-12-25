@@ -105,7 +105,7 @@ def test_gemini_accepts_every_schema() -> None:
         ("get_aged_units", {"min_days": -1}, "min_days"),
         ("get_aged_units", {"min_days": 3651}, "min_days"),
         ("get_aged_units", {"limit": 101}, "limit"),
-        ("decode_vin", {"vin": "8AF\x00ZZ12345670001"}, "NUL"),
+        ("decode_vin", {"vin": "8ZZ\x00ZZ12345670001"}, "NUL"),
         ("decode_vin", {"vin": "X" * 65}, "vin"),
         ("estimate_delivery_date", {"transit_days": 366}, "transit_days"),
         ("estimate_delivery_date", {"transit_days": -1}, "transit_days"),

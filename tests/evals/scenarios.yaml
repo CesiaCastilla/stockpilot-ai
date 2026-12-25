@@ -1,4 +1,4 @@
-# Agent regression scenarios. Run them with: uv run pytest -m eval
+# Agent regression scenarios. Run them with: uv run pytest --evals
 #
 # Each one builds a small fictitious network and declares what the run must
 # achieve, never the exact text. On top of these expectations, every run is

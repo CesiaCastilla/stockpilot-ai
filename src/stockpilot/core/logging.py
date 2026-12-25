@@ -45,7 +45,7 @@ def configure_logging(settings: Settings) -> None:
         )
     )
     root = logging.getLogger()
-    for old in [h for h in root.handlers if h.get_name() == _HANDLER_NAME]:
+    for old in [h for h in root.handlers if _replaced_by_ours(h)]:
         root.removeHandler(old)
     handler.set_name(_HANDLER_NAME)
     root.addHandler(handler)
@@ -60,6 +60,15 @@ def configure_logging(settings: Settings) -> None:
         uvicorn_logger.propagate = True
     # One line per request is enough, and ours has the correlation id.
     logging.getLogger("uvicorn.access").disabled = True
+
+
+def _replaced_by_ours(handler: logging.Handler) -> bool:
+    """Ours from an earlier call, or the one AWS Lambda's Python runtime puts on
+    the root logger before loading the code, which would write every record a
+    second time in its own format. Other handlers, such as pytest's, stay."""
+    return handler.get_name() == _HANDLER_NAME or type(handler).__module__.startswith(
+        "awslambdaric."
+    )
 
 
 def _renderer(settings: Settings) -> list[Processor]:

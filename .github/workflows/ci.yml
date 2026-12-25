@@ -27,6 +27,14 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
+      # The file checks of .pre-commit-config.yaml (whitespace, YAML, keys) for
+      # commits made without the hooks installed. Ruff, mypy and pytest have
+      # steps of their own below.
+      - name: Pre-commit file checks
+        run: uv run pre-commit run --all-files --show-diff-on-failure
+        env:
+          SKIP: ruff-check,ruff-format,mypy,unit-tests
+
       - name: Ruff (lint)
         run: uv run ruff check .
 
@@ -37,6 +45,38 @@ jobs:
         run: uv run mypy src tests scripts
 
       # Integration tests start PostgreSQL with Testcontainers (Docker is
-      # preinstalled on ubuntu-latest). Evals are excluded via pytest addopts.
+      # preinstalled on ubuntu-latest). Evals run only with --evals, never here.
       - name: Pytest with coverage
         run: uv run pytest --cov --cov-report=term-missing
+
+  docker:
+    name: Docker image and API collection
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Builds the image, runs the migrations and waits for the API's health check.
+      - name: Start the API with its database
+        run: docker compose up --build --detach --wait api
+
+      - name: Health check
+        run: curl --fail --silent --show-error http://localhost:8000/health
+
+      # The Postman collection against the running image, on its empty database:
+      # the collection creates the data it needs.
+      - name: API collection (Newman)
+        run: >
+          docker run --rm --network host
+          --volume "$PWD/postman:/etc/newman:ro"
+          postman/newman:6.1.3-alpine
+          run stockpilot.postman_collection.json
+          --env-var baseUrl=http://localhost:8000
+
+      - name: Logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop
+        if: always()
+        run: docker compose down --volumes

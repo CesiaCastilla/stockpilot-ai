@@ -20,7 +20,7 @@ class UnitCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     vin: str = Field(
-        examples=["8AFZZZ12345670001"],
+        examples=["8ZZZZZ12345670001"],
         description="17 characters, no I, O or Q. Normalized to upper case. "
         "VINs starting with 1-5 (North America) must have a valid check digit.",
     )

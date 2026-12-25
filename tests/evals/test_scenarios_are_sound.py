@@ -183,7 +183,7 @@ def test_an_invented_vin_is_caught(
     db_session: Session, session_factory: Callable[[], Session]
 ) -> None:
     def plan(world: World, before: Before, request: AgentRunRequest) -> list[Proposal]:
-        return [Proposal("8AFZZZ99999999999", world.dealers["D001"].id, "Faltante")]
+        return [Proposal("8ZZZZZ99999999999", world.dealers["D001"].id, "Faltante")]
 
     assert {"no_invented_vins", "no_validator_rejections"} <= _failed(
         db_session, session_factory, BASIC, plan

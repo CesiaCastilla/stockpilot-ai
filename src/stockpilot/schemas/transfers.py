@@ -3,7 +3,7 @@ from typing import Annotated
 
 from pydantic import AliasPath, BaseModel, ConfigDict, Field, StringConstraints
 
-from stockpilot.domain.transfers import TransferOrderStatus
+from stockpilot.domain.transfers import TransferOrderStatus, TransferRule
 from stockpilot.schemas.common import DatabaseId, NoNul
 
 # Same limit as the String(500) columns.
@@ -13,7 +13,7 @@ Reason = Annotated[
 
 
 class TransferProposal(BaseModel):
-    """One transfer, as the agent proposes it. Untrusted until it is validated.
+    """One transfer, as the agent or a person proposes it. Untrusted until it is validated.
 
     There is no origin: the database knows where the unit is, so the model has
     nothing to get wrong. A malformed VIN is accepted here on purpose: it
@@ -57,3 +57,16 @@ class TransferOrderRead(BaseModel):
     decided_at: datetime | None
     rejection_reason: str | None
     agent_run_id: int | None = Field(description="The agent run that proposed it")
+
+
+class RuleViolation(BaseModel):
+    rule: TransferRule
+    message: str
+
+
+class TransferErrorResponse(BaseModel):
+    """A proposal or an approval that breaks transfer rules: every rule it
+    breaks, so a client can tell which without parsing the message."""
+
+    detail: str
+    violations: list[RuleViolation]

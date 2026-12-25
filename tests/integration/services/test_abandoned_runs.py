@@ -122,7 +122,7 @@ def test_keeps_what_it_did_up_to_its_last_saved_step(
     saver = InMemorySaver()
     values: dict[str, Any] = {
         "tool_calls": [{"name": "get_dealers_with_shortage", "args": {}}],
-        "submissions": [{"vin": "8AFZZZ00000000001", "order_id": 7}],
+        "submissions": [{"vin": "8ZZZZZ00000000001", "order_id": 7}],
         "model_calls": 2,
         "input_tokens": 3000,
         "output_tokens": 120,

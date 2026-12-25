@@ -13,7 +13,7 @@ from stockpilot.services.transfers import TransferService
 
 pytestmark = pytest.mark.integration
 
-VIN = "8AFZZZ12345670001"
+VIN = "8ZZZZZ12345670001"
 
 
 @pytest.fixture

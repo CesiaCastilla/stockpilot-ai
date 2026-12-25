@@ -1,0 +1,52 @@
+# Checks before every commit. Install once with: uv run pre-commit install
+#
+# Ruff, mypy and pytest run from the project's environment, so their versions
+# are the ones in uv.lock, the same as in CI. Integration tests need Docker and
+# take longer: they run in CI.
+exclude: ^tests/evals/reports/
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: detect-private-key
+
+  - repo: local
+    hooks:
+      # .env is ignored by Git, but a key pasted in code or docs would not be.
+      - id: no-google-api-key
+        name: no Google API key
+        language: pygrep
+        entry: AIza[0-9A-Za-z_-]{35}
+
+      - id: ruff-check
+        name: ruff check
+        language: system
+        entry: uv run --frozen ruff check --fix
+        types_or: [python, pyi]
+
+      - id: ruff-format
+        name: ruff format
+        language: system
+        entry: uv run --frozen ruff format
+        types_or: [python, pyi]
+
+      - id: mypy
+        name: mypy
+        language: system
+        entry: uv run --frozen mypy src tests scripts
+        types: [python]
+        pass_filenames: false
+
+      - id: unit-tests
+        name: unit tests
+        language: system
+        entry: uv run --frozen pytest -m "not integration" -q
+        types: [python]
+        pass_filenames: false

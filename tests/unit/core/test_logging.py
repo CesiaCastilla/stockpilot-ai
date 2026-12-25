@@ -99,6 +99,44 @@ def test_configuring_twice_does_not_duplicate_lines(capsys: pytest.CaptureFixtur
     assert len(_events(capsys)) == 1
 
 
+class _RuntimeHandler(logging.Handler):
+    """Stands in for awslambdaric's LambdaLoggerHandler, which is not installed here."""
+
+    __module__ = "awslambdaric.bootstrap"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.records: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.records.append(record)
+
+
+class _OtherHandler(_RuntimeHandler):
+    __module__ = "some.tool"
+
+
+def test_lambda_runtime_handler_is_replaced_and_others_stay(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # What AWS Lambda's Python runtime does before loading the handler's module.
+    runtime, other = _RuntimeHandler(), _OtherHandler()
+    root = logging.getLogger()
+    root.addHandler(runtime)
+    root.addHandler(other)
+    try:
+        _configure(log_format="json")
+        logging.getLogger("botocore.credentials").info("Found credentials")
+
+        assert runtime not in root.handlers
+        assert runtime.records == []
+        assert [r.getMessage() for r in other.records] == ["Found credentials"]
+        assert [e["message"] for e in _events(capsys)] == ["Found credentials"]
+    finally:
+        root.removeHandler(runtime)
+        root.removeHandler(other)
+
+
 @pytest.mark.parametrize("name", ["uvicorn", "uvicorn.error"])
 def test_uvicorn_logs_go_through_ours(capsys: pytest.CaptureFixture[str], name: str) -> None:
     # What uvicorn does before loading the app.

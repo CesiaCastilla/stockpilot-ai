@@ -90,7 +90,7 @@ class World:
         self, dealer: Dealer | None, age_days: int, status: UnitStatus = UnitStatus.IN_YARD
     ) -> Unit:
         unit = Unit(
-            vin=f"8AFZZZ1234567{next(self.serial):04d}",
+            vin=f"8ZZZZZ1234567{next(self.serial):04d}",
             trim=self.trim,
             color="White",
             status=status,
@@ -311,7 +311,7 @@ def test_decode_vin_reads_the_year_with_the_clock_of_the_run(
     db_session: Session, world: World, decoder: FakeDecoder, rates: FakeRates
 ) -> None:
     unit = world.unit(world.north, 10)
-    unit.vin = "8AFZZZ123A5670001"  # year code A: 2010 or 2040
+    unit.vin = "8ZZZZZ123A5670001"  # year code A: 2010 or 2040
     db_session.flush()
     later = datetime(2040, 1, 1, tzinfo=UTC)
 

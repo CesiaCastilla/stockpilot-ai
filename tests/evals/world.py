@@ -80,7 +80,7 @@ def build_world(session: Session, scenario: Scenario) -> World:
 
     def new_unit(trim: str, dealer: str, status: UnitStatus, days: int) -> Unit:
         unit = Unit(
-            vin=f"8AFZZZ{next(serial):011d}",
+            vin=f"8ZZZZZ{next(serial):011d}",
             trim=trims[trim],
             color="Blanco",
             status=status,

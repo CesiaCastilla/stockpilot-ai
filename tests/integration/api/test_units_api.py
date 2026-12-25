@@ -42,7 +42,7 @@ def network(db_session: Session) -> Network:
 
 def _vin(n: int) -> str:
     # Starts with 8 (South America): no check digit required.
-    return f"8AFZZZ1234567{n:04d}"
+    return f"8ZZZZZ1234567{n:04d}"
 
 
 def _register(client: TestClient, **fields: Any) -> dict[str, Any]:
@@ -142,8 +142,8 @@ def _north_american_vin_with_wrong_check_digit() -> str:
 @pytest.mark.parametrize(
     "vin",
     [
-        pytest.param("8AFZZZ123456", id="too-short"),
-        pytest.param("8AFZZZ1234567000I", id="letter-I"),
+        pytest.param("8ZZZZZ123456", id="too-short"),
+        pytest.param("8ZZZZZ1234567000I", id="letter-I"),
         pytest.param(_north_american_vin_with_wrong_check_digit(), id="bad-check-digit"),
     ],
 )

@@ -35,7 +35,7 @@ def _add_units(session: Session, dealer_id: int, statuses: list[UnitStatus]) -> 
     for n, status in enumerate(statuses):
         session.add(
             Unit(
-                vin=f"8AFZZZ1234567{n:04d}",
+                vin=f"8ZZZZZ1234567{n:04d}",
                 trim=trim,
                 color="White",
                 status=status,

@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://stockpilot:stockpilot@localhost:5432/stockpilot"
     # Seconds to wait for PostgreSQL before giving up, so /health never hangs.
     database_connect_timeout: int = 3
+    # On AWS, Aurora takes no password: each connection signs a token with the
+    # caller's AWS credentials. DATABASE_URL then has a user but no password.
+    database_iam_auth: bool = False
+    # Lambda sets AWS_REGION itself; elsewhere, None leaves it to boto3.
+    aws_region: str | None = None
 
     # Coverage and aging thresholds, in days.
     sales_window_days: PositiveInt = 60
@@ -55,6 +60,9 @@ class Settings(BaseSettings):
     llm_model: str = "gemini-3.5-flash-lite"
     # Only from .env or the environment. SecretStr keeps it out of logs and reprs.
     google_api_key: SecretStr | None = None
+    # On AWS: the Parameter Store SecureString that holds the key, read when a
+    # Lambda function starts. Used only when GOOGLE_API_KEY is empty.
+    google_api_key_parameter: str | None = None
     ollama_base_url: str = "http://localhost:11434"
     # 0: the same question gets the same answer as often as possible; evals rely on it.
     llm_temperature: float = Field(default=0, ge=0, le=2)
@@ -67,8 +75,13 @@ class Settings(BaseSettings):
     # by a process that stopped. One round of 10 model calls, each up to 60 s and
     # 3 attempts, takes at most 30 minutes: twice that and more is not slow, it is gone.
     agent_run_abandoned_after_minutes: PositiveInt = 120
+    # Name or ARN of the Lambda function that runs the agent. Empty: the API
+    # process runs it after answering, as locally.
+    agent_function_name: str | None = None
 
-    # The daily detection job: when the scheduler runs it, in the network's time zone.
+    # When the scheduler runs each job, in the network's time zone. The location
+    # sync goes first, so dealers added during the day have coordinates by then.
+    dealer_location_sync_at: time = time(2, 0)
     daily_detection_at: time = time(6, 0)
     scheduler_timezone: ZoneInfo = ZoneInfo("America/Argentina/Buenos_Aires")
 

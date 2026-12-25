@@ -1,0 +1,11 @@
+# Only what the image needs. Listed one by one, so a new file (or .env, with
+# its keys) never reaches the image by accident.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!alembic.ini
+!src/
+!migrations/
+!scripts/
+**/__pycache__

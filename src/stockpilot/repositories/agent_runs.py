@@ -1,7 +1,7 @@
 from collections.abc import Collection, Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.orm import Session
 
 from stockpilot.domain.agent_runs import AgentRunStatus
@@ -20,6 +20,23 @@ class AgentRunRepository:
         return self.session.get(
             AgentRun, run_id, with_for_update={"key_share": True}, populate_existing=True
         )
+
+    def claim_start(self, run_id: int, now: datetime) -> bool:
+        """Mark a running run as started, unless it already was. One UPDATE, so
+        of two deliveries of the same task, at the same time or not, only the
+        first gets True: PostgreSQL makes the second wait for the first's
+        commit and then finds started_at set."""
+        claimed = self.session.scalar(
+            update(AgentRun)
+            .where(
+                AgentRun.id == run_id,
+                AgentRun.status == AgentRunStatus.RUNNING,
+                AgentRun.started_at.is_(None),
+            )
+            .values(started_at=now)
+            .returning(AgentRun.id)
+        )
+        return claimed is not None
 
     def add(self, run: AgentRun) -> AgentRun:
         self.session.add(run)

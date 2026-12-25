@@ -15,7 +15,7 @@ from stockpilot.domain.transfers import (
 )
 from stockpilot.domain.unit_status import UnitStatus
 
-VIN = "8AFZZZ12345670001"
+VIN = "8ZZZZZ12345670001"
 UNIT = TransferUnit(vin=VIN, status=UnitStatus.IN_YARD, dealer_id=1, has_pending_order=False)
 DESTINATION = TransferDestination(
     dealer_id=2, code="D002", yard_capacity=10, stock_units=0, pending_arrivals=0
@@ -93,6 +93,46 @@ def test_message_says_what_is_wrong(
     unit: TransferUnit | None, destination: TransferDestination | None, message: str
 ) -> None:
     assert [v.message for v in _check(unit, destination)] == [message]
+
+
+def test_a_transfer_rejected_in_the_run_says_so_and_what_to_do() -> None:
+    violations = check_transfer(
+        vin=VIN, unit=UNIT, destination_id=2, destination=DESTINATION, rejected_in_run=True
+    )
+
+    assert [(v.rule, v.message) for v in violations] == [
+        (
+            TransferRule.NOT_REJECTED_IN_RUN,
+            f"A person rejected moving unit {VIN} to dealer D002 in this run: "
+            "propose another unit or none",
+        )
+    ]
+
+
+def test_a_rejection_in_the_run_is_reported_with_the_other_rules() -> None:
+    violations = check_transfer(
+        vin=VIN,
+        unit=UNIT,
+        destination_id=2,
+        destination=replace(DESTINATION, stock_units=10),
+        rejected_in_run=True,
+    )
+
+    assert [v.rule for v in violations] == [
+        TransferRule.YARD_HAS_ROOM,
+        TransferRule.NOT_REJECTED_IN_RUN,
+    ]
+
+
+def test_an_unknown_unit_is_not_also_reported_as_rejected() -> None:
+    violations = check_transfer(
+        vin=VIN, unit=None, destination_id=2, destination=None, rejected_in_run=True
+    )
+
+    assert [v.rule for v in violations] == [
+        TransferRule.UNIT_EXISTS,
+        TransferRule.DESTINATION_EXISTS,
+    ]
 
 
 def test_error_keeps_every_violation() -> None:

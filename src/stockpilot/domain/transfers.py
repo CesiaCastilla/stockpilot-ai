@@ -19,6 +19,7 @@ class TransferRule(StrEnum):
     UNIT_EXISTS = "unit_exists"
     UNIT_AVAILABLE = "unit_available"
     NOT_ALREADY_PROPOSED = "not_already_proposed"
+    NOT_REJECTED_IN_RUN = "not_rejected_in_run"
     DESTINATION_EXISTS = "destination_exists"
     DIFFERENT_DESTINATION = "different_destination"
     YARD_HAS_ROOM = "yard_has_room"
@@ -101,11 +102,13 @@ def check_transfer(
     unit: TransferUnit | None,
     destination_id: int,
     destination: TransferDestination | None,
+    rejected_in_run: bool = False,
 ) -> list[Violation]:
     """Every broken rule, not only the first one: the model can fix them all at once.
 
     vin and destination_id are what was proposed; unit and destination, what
-    was found for them.
+    was found for them. rejected_in_run: a person already rejected moving this
+    unit to this dealer in the agent run that proposes it again.
     """
     violations = check_unit(vin, unit) + check_destination(destination_id, destination)
     if unit is not None and unit.dealer_id == destination_id:
@@ -113,6 +116,15 @@ def check_transfer(
             Violation(
                 TransferRule.DIFFERENT_DESTINATION,
                 f"Unit {unit.vin} is already assigned to dealer {destination_id}",
+            )
+        )
+    if unit is not None and rejected_in_run:
+        target = destination.code if destination is not None else destination_id
+        violations.append(
+            Violation(
+                TransferRule.NOT_REJECTED_IN_RUN,
+                f"A person rejected moving unit {unit.vin} to dealer {target} in this run: "
+                "propose another unit or none",
             )
         )
     return violations

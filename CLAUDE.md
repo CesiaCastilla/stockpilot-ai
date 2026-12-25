@@ -29,14 +29,14 @@ Leelo con las herramientas de Claude Docs antes de planificar una fase nueva. Si
 
 - Python 3.12, uv con `pyproject.toml`
 - FastAPI + Uvicorn, Pydantic v2, pydantic-settings
-- PostgreSQL 16, SQLAlchemy 2.0 (modelos tipados con `Mapped`), Alembic
+- PostgreSQL 17, SQLAlchemy 2.0 (modelos tipados con `Mapped`), Alembic
 - LangGraph sobre LangChain, con checkpointer de PostgreSQL
 - Modelo de IA: Gemini (capa gratuita de Google AI Studio) como principal y Ollama como alternativa local. Se elige con `LLM_PROVIDER` y `LLM_MODEL`; una sola función crea el modelo con `init_chat_model`.
 - httpx + tenacity para clientes externos
 - APScheduler para jobs locales; n8n es un extra
 - pytest, pytest-cov, respx, Testcontainers, pytest-bdd; colección Postman ejecutada con Newman en CI
 - Ruff, mypy, pre-commit, structlog
-- Docker + Docker Compose, GitHub Actions; Cloud Run + Cloud SQL como extra
+- Docker + Docker Compose, GitHub Actions; despliegue en AWS como extra (serverless: Lambda, Aurora Serverless v2 con configuración express, EventBridge Scheduler, ECR, Parameter Store; infraestructura con Terraform; solo región us-east-2)
 
 ## Arquitectura y reglas
 
@@ -63,7 +63,7 @@ Reglas:
 
 - Los tests no usan red ni el modelo real: APIs externas con respx y el LLM con `FakeChatModel` de LangChain.
 - Integración con PostgreSQL real vía Testcontainers.
-- Las evals del agente con el modelo real llevan la marca `eval` y no corren en CI.
+- Las evals del agente con el modelo real llevan la marca `eval`, corren solo con `--evals` y nunca en CI.
 - Meta de cobertura: 80% o más en servicios y validadores.
 - Cada funcionalidad nueva viene con sus tests en el mismo cambio.
 
@@ -83,19 +83,36 @@ Reglas:
 
 ```bash
 uv sync                                   # instalar dependencias
-docker compose up -d db                   # levantar PostgreSQL 16
+uv run pre-commit install                 # chequeos antes de cada commit (Ruff, mypy, tests unitarios, archivos)
+docker compose run --build --rm api python scripts/seed.py  # en contenedores: base, migraciones y seed (primero)
+docker compose up -d                      # API y scheduler (al arrancar, el scheduler sincroniza coordenadas)
+docker compose up -d db                   # solo PostgreSQL 17, para correr la app con uv
+docker compose --profile n8n up -d        # además n8n en :5678 (workflow en n8n/daily_detection.json)
+docker compose exec n8n n8n import:workflow --input=/workflows/daily_detection.json  # importar el workflow (queda inactivo)
 uv run alembic upgrade head               # aplicar migraciones
 uv run python scripts/seed.py             # red ficticia: 30 concesionarios, 2.000 unidades, 180 días de ventas (--reset para regenerar)
 uv run python -m stockpilot.workflows.sync_dealer_locations  # coordenadas y nombres oficiales de concesionarios (Georef)
 uv run python -m stockpilot.workflows.daily_detection   # detección diaria una vez: cobertura, aging y agente si hay faltantes que se pueden cubrir
-uv run python -m stockpilot.workflows.scheduler         # corre la detección todos los días a las 06:00 (DAILY_DETECTION_AT)
+uv run python -m stockpilot.workflows.scheduler         # coordenadas a las 02:00 y al arrancar, detección a las 06:00
 uv run alembic revision --autogenerate -m "describe change"  # nueva migración (revisarla siempre)
 uv run fastapi dev src/stockpilot/main.py # API en :8000 (/health, /docs)
 uv run python scripts/check_llm.py        # prueba el modelo de IA configurado (una llamada; necesita GOOGLE_API_KEY o Ollama)
 uv run pytest                             # tests (sin evals); los de integración necesitan Docker
 uv run pytest -m "not integration"        # solo unitarios, sin Docker
 uv run pytest --cov                       # con cobertura (mínimo 80%, como en CI)
-uv run pytest -m eval                     # evals del agente con el modelo real (no corren en CI); reporte en tests/evals/reports/
+docker run --rm --network host -v ./postman:/etc/newman postman/newman:6.1.3-alpine run stockpilot.postman_collection.json  # colección de Postman (con la API levantada)
+docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -v ./docs/images:/work -w /work mcr.microsoft.com/playwright:v1.65.1-noble sh -c "npm install --prefix /tmp playwright@1.65.1 && NODE_PATH=/tmp/node_modules node take_screenshots.js"  # capturas del README (API con seed en :8000)
+docker build --target lambda -t stockpilot:lambda .   # imagen de las funciones Lambda (api, agent, task); en AWS se construye para arm64
+docker run --rm -p 9000:8080 -e DATABASE_URL=... stockpilot:lambda stockpilot.lambda_handlers.task  # una función con el emulador de Lambda; invocarla con:
+curl -s -X POST localhost:9000/2015-03-31/functions/function/invocations -d '{"task":"migrate"}'
+# AWS (us-east-2, con `aws login --profile stockpilot` y AWS_PROFILE=stockpilot). Antes de cada apply, revisar el plan con la autora.
+terraform -chdir=deploy/terraform/bootstrap apply     # una vez: bucket del estado y repositorio ECR (estado local, no borrarlo)
+docker run --privileged --rm tonistiigi/binfmt --install arm64  # emulación arm64 (se pierde al reiniciar)
+docker buildx build --platform linux/arm64 --target lambda --provenance=false --load -t stockpilot:lambda-arm64 .  # imagen para AWS; se sube a ECR con el commit como tag (el repositorio no deja pisar tags)
+terraform -chdir=deploy/terraform init -backend-config="bucket=$(terraform -chdir=deploy/terraform/bootstrap output -raw state_bucket)"
+terraform -chdir=deploy/terraform plan -out=main.tfplan  # necesita deploy/terraform/terraform.tfvars (image_tag y budget_email; fuera de Git)
+terraform -chdir=deploy/terraform apply main.tfplan
+uv run pytest --evals                     # evals del agente con el modelo real (solo con --evals, nunca en CI); reporte en tests/evals/reports/
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src tests scripts
 ```
@@ -107,7 +124,7 @@ Actualizá esta sección cuando cambien los comandos.
 1. Base: estructura, uv, Docker, CI, modelos y Alembic, datos de prueba. **Hecha.**
 2. API y negocio: CRUD, estados de la unidad y VIN, cobertura y aging, tests. **Hecha.**
 3. Integraciones: vPIC, Georef, DolarApi, feriados (ArgentinaDatos), con mocks. **Hecha.**
-4. Agente IA: grafo, herramientas, validador, aprobación humana, evals y job diario de detección. Hito: MVP. **En curso.**
-5. Automatización y presentación: demás jobs, runbooks, README final, Postman + Newman, Cloud Run (extra).
+4. Agente IA: grafo, herramientas, validador, aprobación humana, evals y job diario de detección. Hito: MVP. **Hecha.**
+5. Automatización y presentación: demás jobs, runbooks, README final, Postman + Newman, despliegue en AWS (extra). **En curso.**
 
 Actualizá este estado al cerrar cada fase.

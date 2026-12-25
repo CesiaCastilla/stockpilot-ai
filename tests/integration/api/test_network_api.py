@@ -56,7 +56,7 @@ class World:
         color: str = "White",
     ) -> Unit:
         unit = Unit(
-            vin=f"8AFZZZ1234567{next(self.serial):04d}",
+            vin=f"8ZZZZZ1234567{next(self.serial):04d}",
             trim=trim,
             color=color,
             status=status,

@@ -59,6 +59,16 @@ class TransferService:
             unit=self._unit_facts(unit),
             destination_id=proposal.destination_dealer_id,
             destination=self._destination_facts(destination),
+            # Only within an agent run: the prompt asks the model not to propose a
+            # rejected transfer again, and the validator makes sure. A later run,
+            # or a person, may still propose it: stock and coverage change.
+            rejected_in_run=(
+                agent_run_id is not None
+                and unit is not None
+                and self.orders.was_rejected_in_run(
+                    unit.id, proposal.destination_dealer_id, agent_run_id
+                )
+            ),
         )
         if violations:
             raise InvalidTransferError(violations)

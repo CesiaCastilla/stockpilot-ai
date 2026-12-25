@@ -36,7 +36,7 @@ def dealer(db_session: Session) -> Dealer:
 
 def _insert(session: Session, trim: Trim, status: UnitStatus, dealer: Dealer | None) -> Unit:
     unit = Unit(
-        vin="8AFZZZ12345670001",
+        vin="8ZZZZZ12345670001",
         trim=trim,
         color="White",
         status=status,
@@ -201,7 +201,7 @@ def test_history_tells_the_whole_life_of_a_unit(
     unit = api_client.post(
         URL,
         json={
-            "vin": "8AFZZZ12345670001",
+            "vin": "8ZZZZZ12345670001",
             "trim_id": trim.id,
             "color": "White",
             "dealer_id": dealer.id,

@@ -2,12 +2,18 @@
 
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, status
+from fastapi import APIRouter, Depends, status
 
-from stockpilot.api.dependencies import AgentRunServiceDep, ChatModelDep, SettingsDep
+from stockpilot.api.dependencies import (
+    AgentRunServiceDep,
+    RunLauncherDep,
+    SettingsDep,
+    get_chat_model,
+)
 from stockpilot.api.params import Limit, Offset
 from stockpilot.domain.agent_runs import AgentRunTrigger
-from stockpilot.schemas.agent_runs import AgentRunRead, AgentRunRequest
+from stockpilot.domain.errors import ExternalServiceError
+from stockpilot.schemas.agent_runs import AgentRunRead, AgentRunRequest, AgentRunTask
 from stockpilot.schemas.common import DatabaseId, ErrorResponse, Page
 
 router = APIRouter(prefix="/agent/runs", tags=["agent"])
@@ -21,17 +27,22 @@ _NOT_FOUND: dict[int | str, dict[str, Any]] = {
     "",
     status_code=status.HTTP_202_ACCEPTED,
     responses={
+        status.HTTP_502_BAD_GATEWAY: {
+            "model": ErrorResponse,
+            "description": "The run could not be launched: it is recorded as failed",
+        },
         status.HTTP_503_SERVICE_UNAVAILABLE: {
             "model": ErrorResponse,
             "description": "No AI model configured",
-        }
+        },
     },
+    # Checked before the run is recorded: without a model it could only fail.
+    dependencies=[Depends(get_chat_model)],
 )
 def start_agent_run(
     payload: AgentRunRequest,
-    background: BackgroundTasks,
     service: AgentRunServiceDep,
-    model: ChatModelDep,
+    launcher: RunLauncherDep,
     settings: SettingsDep,
 ) -> AgentRunRead:
     """Start a run and answer with it, still running. Follow it with GET /agent/runs/{id}.
@@ -46,7 +57,11 @@ def start_agent_run(
         model=settings.llm_model,
     )
     # A model call can take many seconds: the response does not wait for it.
-    background.add_task(service.execute, run.id, lambda: model)
+    try:
+        launcher.launch(AgentRunTask(action="execute", run_id=run.id))
+    except ExternalServiceError as error:
+        service.fail_unlaunched(run.id, error.reason)
+        raise
     return AgentRunRead.model_validate(run)
 
 

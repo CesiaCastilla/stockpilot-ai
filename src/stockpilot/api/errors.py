@@ -44,7 +44,13 @@ def status_for(error: DomainError) -> int:
 async def _handle_domain_error(request: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, DomainError)
     # Same shape as FastAPI's own HTTPException responses.
-    return JSONResponse(status_code=status_for(error), content={"detail": str(error)})
+    content: dict[str, object] = {"detail": str(error)}
+    if isinstance(error, InvalidTransferError):
+        # Which rules, not only a message: see TransferErrorResponse.
+        content["violations"] = [
+            {"rule": v.rule.value, "message": v.message} for v in error.violations
+        ]
+    return JSONResponse(status_code=status_for(error), content=content)
 
 
 async def _handle_llm_not_configured(request: Request, error: Exception) -> JSONResponse:

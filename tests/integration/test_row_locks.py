@@ -48,7 +48,7 @@ class Committed:
         dealer = Dealer(code="LOCK1", name="X", province="X", city="X", yard_capacity=2)
         trim = Trim(vehicle_model=VehicleModel(name="Lock test model"), name="Base")
         unit = Unit(
-            vin="8AFZZZ12345679999",
+            vin="8ZZZZZ12345679999",
             trim=trim,
             color="White",
             status=UnitStatus.IN_YARD,
@@ -151,7 +151,7 @@ def test_concurrent_registrations_do_not_exceed_the_yard_capacity(
 
     # One place left, two units for it.
     results = _run_at_once(
-        migrated_engine, [register("8AFZZZ12345670001"), register("8AFZZZ12345670002")]
+        migrated_engine, [register("8ZZZZZ12345670001"), register("8ZZZZZ12345670002")]
     )
 
     assert results.count(None) == 1
@@ -186,7 +186,7 @@ def test_concurrent_proposals_of_one_unit_create_one_order(
 ) -> None:
     dealer_id = _commit_destination(migrated_engine, capacity=5)
 
-    results = _run_at_once(migrated_engine, [_propose("8AFZZZ12345679999", dealer_id)] * 2)
+    results = _run_at_once(migrated_engine, [_propose("8ZZZZZ12345679999", dealer_id)] * 2)
 
     assert results.count(None) == 1
     assert _loser_broke(results, TransferRule.NOT_ALREADY_PROPOSED)
@@ -199,7 +199,7 @@ def test_concurrent_proposals_do_not_promise_the_same_place_twice(
     with Session(migrated_engine) as session:
         session.add(
             Unit(
-                vin="8AFZZZ12345678888",
+                vin="8ZZZZZ12345678888",
                 trim_id=committed.trim_id,
                 color="White",
                 status=UnitStatus.IN_YARD,
@@ -211,7 +211,7 @@ def test_concurrent_proposals_do_not_promise_the_same_place_twice(
 
     results = _run_at_once(
         migrated_engine,
-        [_propose("8AFZZZ12345679999", dealer_id), _propose("8AFZZZ12345678888", dealer_id)],
+        [_propose("8ZZZZZ12345679999", dealer_id), _propose("8ZZZZZ12345678888", dealer_id)],
     )
 
     assert results.count(None) == 1
@@ -227,7 +227,7 @@ def test_a_proposal_waits_for_a_sale_in_progress(
         proposal.execute(text("SET LOCAL lock_timeout = '100ms'"))
 
         with pytest.raises(OperationalError, match="lock timeout"):
-            _propose("8AFZZZ12345679999", dealer_id)(proposal)
+            _propose("8ZZZZZ12345679999", dealer_id)(proposal)
 
 
 # --- Transfer decisions -----------------------------------------------------------
@@ -295,7 +295,7 @@ def test_approvals_do_not_exceed_the_yard_capacity(
     dealer_id = _commit_destination(migrated_engine, capacity=1)
     with Session(migrated_engine) as session:
         other = Unit(
-            vin="8AFZZZ12345678888",
+            vin="8ZZZZZ12345678888",
             trim_id=committed.trim_id,
             color="White",
             status=UnitStatus.IN_YARD,
@@ -343,7 +343,7 @@ def test_crossed_transfers_do_not_deadlock(migrated_engine: Engine, committed: C
     dealer_id = _commit_destination(migrated_engine, capacity=5)
     with Session(migrated_engine) as session:
         other = Unit(
-            vin="8AFZZZ12345678888",
+            vin="8ZZZZZ12345678888",
             trim_id=committed.trim_id,
             color="White",
             status=UnitStatus.IN_YARD,
