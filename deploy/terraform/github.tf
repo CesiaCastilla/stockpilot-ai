@@ -50,6 +50,10 @@ resource "aws_iam_role_policy" "deploy" {
           "ecr:BatchCheckLayerAvailability",
           "ecr:BatchGetImage",
           "ecr:CompleteLayerUpload",
+          # Whether this commit's image is already there (tags cannot be pushed twice).
+          "ecr:DescribeImages",
+          # Read access, as for creating a function from the image.
+          "ecr:GetDownloadUrlForLayer",
           "ecr:InitiateLayerUpload",
           "ecr:PutImage",
           "ecr:UploadLayerPart",
@@ -67,6 +71,12 @@ resource "aws_iam_role_policy" "deploy" {
         Effect   = "Allow"
         Action   = "lambda:InvokeFunction"
         Resource = aws_lambda_function.function["task"].arn
+      },
+      {
+        Sid      = "FindTheApiUrl"
+        Effect   = "Allow"
+        Action   = "lambda:GetFunctionUrlConfig"
+        Resource = aws_lambda_function.function["api"].arn
       },
       {
         Sid      = "CheckHealth"

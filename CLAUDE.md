@@ -112,6 +112,7 @@ docker buildx build --platform linux/arm64 --target lambda --provenance=false --
 terraform -chdir=deploy/terraform init -backend-config="bucket=$(terraform -chdir=deploy/terraform/bootstrap output -raw state_bucket)"
 terraform -chdir=deploy/terraform plan -out=main.tfplan  # necesita deploy/terraform/terraform.tfvars (image_tag y budget_email; fuera de Git)
 terraform -chdir=deploy/terraform apply main.tfplan
+# CD: cada push a main con el CI en verde despliega solo (.github/workflows/deploy.yml, runner arm, rol OIDC en la variable AWS_DEPLOY_ROLE_ARN); a mano: Actions → Deploy → Run workflow
 uv run pytest --evals                     # evals del agente con el modelo real (solo con --evals, nunca en CI); reporte en tests/evals/reports/
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src tests scripts
