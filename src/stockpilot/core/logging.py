@@ -9,7 +9,9 @@ from structlog.typing import EventDict, Processor, WrappedLogger
 from stockpilot.core.config import Settings
 
 # httpx logs every request with its full URL; our clients already log what matters.
-_NOISY_LOGGERS = ("httpx", "httpcore")
+# Mangum logs three lines per Lambda request about the app's lifespan, which on
+# AWS starts and stops with every request.
+_NOISY_LOGGERS = ("httpx", "httpcore", "mangum")
 _HANDLER_NAME = "stockpilot"
 
 

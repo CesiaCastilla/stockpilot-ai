@@ -158,9 +158,18 @@ def test_repeated_or_noisy_logs_are_silenced(capsys: pytest.CaptureFixture[str])
 
     logging.getLogger("uvicorn.access").warning("GET / 200")
     logging.getLogger("httpx").info("HTTP Request: GET https://example.test")
+    logging.getLogger("mangum.lifespan").info("Waiting for application startup.")
 
     captured = capsys.readouterr()
     assert captured.out + captured.err == ""
+
+
+def test_lambda_lifespan_errors_are_still_logged(capsys: pytest.CaptureFixture[str]) -> None:
+    _configure(log_format="json")
+
+    logging.getLogger("mangum.lifespan").error("Exception in 'lifespan' protocol.")
+
+    assert [e["message"] for e in _events(capsys)] == ["Exception in 'lifespan' protocol."]
 
 
 def test_the_application_configures_it(capsys: pytest.CaptureFixture[str]) -> None:

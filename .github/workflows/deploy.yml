@@ -1,0 +1,119 @@
+name: Deploy
+
+# Deploys main to AWS after CI passed on it, or again by hand. Only the code:
+# the infrastructure is changed with Terraform by a person reading the plan
+# (docs/runbooks/deploy-on-aws.md).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # the signed token AWS trades for the deploy role (OIDC)
+
+# One deployment at a time, never cancelled: a deployment stopped halfway would
+# leave the functions on different images.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-2
+  REPOSITORY: stockpilot
+
+jobs:
+  deploy:
+    name: Deploy to AWS
+    # After a push to main whose CI passed; by hand, only from main (the deploy
+    # role trusts nothing else).
+    if: >
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    # The functions run on arm64 (Graviton): the image is built natively.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit CI tested, not whatever main is now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Image tag
+        id: tag
+        run: echo "tag=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2.2.1
+
+      # The repository does not let a tag be pushed twice: running this again
+      # for the same commit reuses its image.
+      - name: Is the image already there
+        id: image
+        run: |
+          if aws ecr describe-images --repository-name "$REPOSITORY" \
+              --image-ids imageTag="${{ steps.tag.outputs.tag }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-buildx-action@v4.4.1
+        if: steps.image.outputs.exists == 'false'
+
+      # One platform and no attestations: Lambda takes a single-image manifest.
+      - name: Build and push the image
+        if: steps.image.outputs.exists == 'false'
+        run: >
+          docker buildx build --target lambda --platform linux/arm64
+          --provenance=false --push
+          --cache-from type=gha --cache-to type=gha,mode=max
+          --tag "${{ steps.ecr.outputs.registry }}/$REPOSITORY:${{ steps.tag.outputs.tag }}"
+          .
+
+      # The task function first, to run the migrations with the new code; the
+      # API and the agent only then, so they never meet an older schema.
+      - name: Update the task function
+        run: ./.github/scripts/update-function.sh stockpilot-task "$IMAGE"
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:${{ steps.tag.outputs.tag }}
+
+      - name: Migrations
+        run: |
+          aws lambda invoke --function-name stockpilot-task \
+            --cli-binary-format raw-in-base64-out --cli-read-timeout 0 \
+            --payload '{"task": "migrate"}' \
+            --query FunctionError --output text migrate.json > function_error.txt
+          cat migrate.json
+          # "None" when the handler returned; otherwise it raised.
+          test "$(cat function_error.txt)" = "None"
+          test "$(jq .exit_code migrate.json)" = "0"
+
+      - name: Update the API and agent functions
+        run: |
+          ./.github/scripts/update-function.sh stockpilot-agent "$IMAGE"
+          ./.github/scripts/update-function.sh stockpilot-api "$IMAGE"
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:${{ steps.tag.outputs.tag }}
+
+      # Signed with the deploy role's credentials: the URL refuses anything else.
+      # A paused Aurora takes about 20 seconds to wake up.
+      - name: Health check
+        run: |
+          url=$(aws lambda get-function-url-config --function-name stockpilot-api \
+            --query FunctionUrl --output text)
+          curl --fail --silent --show-error --max-time 90 \
+            --retry 2 --retry-all-errors --retry-delay 10 \
+            --aws-sigv4 "aws:amz:${AWS_REGION}:lambda" \
+            --user "${AWS_ACCESS_KEY_ID}:${AWS_SECRET_ACCESS_KEY}" \
+            --header "x-amz-security-token: ${AWS_SESSION_TOKEN}" \
+            "${url}health"
