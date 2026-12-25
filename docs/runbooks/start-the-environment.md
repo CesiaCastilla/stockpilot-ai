@@ -45,7 +45,7 @@ The OpenAPI documentation is at http://localhost:8000/docs.
 | The api never starts | The migrations failed, and the api waits for them: `docker compose logs migrate`. |
 | `The database already has data` | The seed only fills an empty database. `--reset` wipes the business tables and the agent's saved states first: `docker compose run --rm api python scripts/seed.py --reset`. |
 | `check_llm.py` says `GOOGLE_API_KEY is not set` | The key is missing from `.env`, or the containers started before you added it: `docker compose up -d` again. |
-| The scheduler logs `dealer_location_sync_failed` | Georef did not answer. See [An external API is down](external-api-down.md#georef). |
+| The scheduler logs `dealer_location_sync_failed` | Georef did not answer. See [An external API is down](external-api-down.md#run-the-location-sync-again). |
 
 ## Stop
 

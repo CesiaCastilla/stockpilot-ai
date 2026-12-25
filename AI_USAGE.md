@@ -605,3 +605,21 @@ In progress.
 - A suspected missing permission was not needed: reading the encrypted parameter works with `ssm:GetParameter` alone, since the AWS managed key for Parameter Store already lets the account use it through SSM.
 
 **Decision recorded:** the author chose to apply the new rule only within the run that proposes it again. A later run may propose the same transfer, since stock and coverage change, and a person may always create it through the API.
+
+### Continuous deployment and the deployment runbook
+
+**Delegated:** the workflow that deploys `main` to AWS after CI passes, the permissions it needs, the AWS section of the README with its diagram, and the runbook to deploy, call the API, roll back and take it all down.
+
+**Validated by:**
+- `actionlint` on both workflows and `shellcheck` on the deploy script, before the first run.
+- The migration step run locally with the workflow's own commands: it passes on a task that works and fails on one that fails.
+- The first deployment from `main`: every step passed in 2 minutes 19 seconds, the three functions run the new image, and the API's logs no longer carry Mangum's three lines per request.
+- A second deployment triggered by a merge alone, without starting it by hand.
+- The README's Mermaid diagrams rendered with mermaid-cli; links between runbooks checked against their headings.
+
+**Corrected:**
+- The first deployment was refused at the login to AWS. CloudTrail showed the subject GitHub sent: repositories created after July 2026 carry their owner and repository ids, `repo:owner@id/name@id`. The deploy role now trusts that subject, so a repository created again with the same name could not deploy.
+- Two runbooks linked to a heading that does not exist (`#georef`).
+- The first AWS diagram drew a line from Parameter Store and from ECR to each function; grouping the functions made it readable.
+
+**Decision recorded:** the deployment is a workflow of its own, never cancelled, that deploys exactly the commit CI tested. It updates the task function and runs the migrations before the API and agent functions, so new code never meets an older schema. Rolling back changes only the code, never the schema.
